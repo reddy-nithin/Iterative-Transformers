@@ -73,4 +73,69 @@ every training run on CUDA on this server, the same counter and device as T36. R
 76.5 to 78. Saturation at r = 4 to 8 on both lines. One extra block at T = 4 is worth 3 pt or more.
 
 ## Results
-(pending: runs queued 2026-11-20)
+All 7 runs finished 2026-11-20 with exit code 0 (GPUs 0 and 1, about 55 s per epoch, batch 128, no gradient
+accumulation). All numbers are CIFAR-100 test top-1 (10,000 images, 224 px), seed 0, 30 epochs, T11-d recipe. New runs
+come from `results/unroll_T39-a.json` to `unroll_T39-g.json`; the 4 reused layouts come from their own task JSONs
+(T36-a, T36-b, T11-d, T18 n = 4). `tasks/T39_p_vs_t_sweep/plot.py` reads all 11 JSONs and prints every number below.
+
+| Layout | P (blocks) | Params | T (passes) | GFLOPs / image | Top-1 epoch 30 | Best (epoch) | Source |
+|---|---|---|---|---|---|---|---|
+| 2+1 | 3W | 1,539,940 | 3 | 0.67 | 66.65 | 66.65 (30) | T36-a |
+| 2+2 | 3W | 1,539,940 | 4 | 0.87 | 72.35 | 72.35 (30) | T39-a |
+| 2+4 | 3W | 1,539,940 | 6 | 1.28 | 73.77 | 73.86 (29) | T36-b |
+| 2+8 | 3W | 1,539,940 | 10 | 2.10 | 73.98 | 74.04 (28) | T39-b |
+| 2+10 | 3W | 1,539,940 | 12 | 2.51 | 74.11 | 74.13 (29) | T11-d |
+| 2+16 | 3W | 1,539,940 | 18 | 3.73 | 72.69 | 72.73 (29) | T39-c |
+| 3+1 | 4W | 1,984,804 | 4 | 0.87 | 74.27 | 74.30 (29) | T39-d |
+| 3+2 | 4W | 1,984,804 | 5 | 1.08 | 76.89 | 76.97 (29) | T39-e |
+| 3+4 | 4W | 1,984,804 | 7 | 1.49 | 77.99 | 78.04 (29) | T39-f |
+| 3+8 | 4W | 1,984,804 | 11 | 2.30 | 77.83 | 77.83 (30) | T39-g |
+| 3+9 | 4W | 1,984,804 | 12 | 2.51 | 77.45 | 77.60 (28) | T18 n = 4 |
+
+GFLOPs are forward FLOPs for one 224-px image from `src/metrics.py:count_gflops` (torch `FlopCounterMode`), logged
+inside each training run on CUDA on this server, the same counter and device as T36 and T37. Best epoch = the epoch
+with the highest test top-1 in the 30-epoch history; the decision lines below use epoch 30, as the rules say.
+
+![accuracy vs block passes](results/acc_vs_T.png)
+
+**How to read this.** x = block passes per image (T), y = test top-1 at epoch 30; each dot is one layout (labelled
+h+r), blue = 3 distinct blocks (3W), red = 4 distinct blocks (4W), black dashed = the 12-block ViT-Tiny (85.08, T37),
+grey dashed = the target (80.08). Both lines climb steeply up to about 4 loops and then go flat (blue even drops at
+2+16); the red line sits 2 to 4 pt above blue everywhere, and neither reaches the target.
+
+### Decision lines (rules fixed in advance, top-1 at epoch 30)
+- **"Looping buys 7.5 pt at 3W"**: X = top-1(2+10) - top-1(2+1) = 74.11 - 66.65 = 7.46.
+- **"Looping buys 3.2 pt at 4W"**: 3+9 - 3+1 = 77.45 - 74.27 = 3.18.
+- **"Saturation loop count" 3W: r = 4.** Best is 2+10 (74.11); the smallest r within 0.8 pt of it is 2+4 (73.77).
+- **"Saturation loop count" 4W: r = 4.** Best is 3+4 (77.99); the smallest r within 0.8 pt of it is 3+4 itself
+  (3+2 is 76.89, 1.10 below).
+- **"Exchange rate at T = 4": 1.9 pt.** top-1(3+1) - top-1(2+2) = 74.27 - 72.35 = 1.92 (same time, one more block).
+  Also 3+8 vs 2+8: 77.83 - 73.98 = 3.85 pt; note the T values differ by 1 (3+8 has T = 11, 2+8 has T = 10).
+- X = 7.46 pt at 3W is not under 2 pt, so the "Looping adds little at a fixed parameter budget on this model." line
+  does not apply.
+
+### How big is this (honest sizing)
+One seed per layout; seed spread is 0.3 to 0.8 pt (T15), so a difference under 0.8 pt is not an effect.
+- Looping at 3W (7.5 pt) and at 4W (3.2 pt): **big**, 4 to 9 times the seed spread.
+- Saturation at r = 4: **too early to tell where exactly inside 4 to 10.** On both lines everything from r = 4 up sits
+  within 0.8 pt of the best (3W: 73.77 to 74.11; 4W: 77.45 to 77.99), so those layouts are a tie at one seed.
+- 2+16 vs 2+10 (-1.42 pt): **modest**, just under 2x the top of the seed band. Training 16 loops seems to hurt a little;
+  it needs seeds before we call it a drop.
+- Exchange rate at T = 4 (1.92 pt): **modest**, about 2.4x the seed band. One extra block is worth about 2 pt when only 4
+  passes run; with 10 to 11 passes it is worth about 3.9 pt (but T differs by 1 there).
+- An extra block beats extra loops at equal FLOPs: 3+1 (0.87 GFLOPs) scores 74.27, level with 2+10 (2.51 GFLOPs, 74.11)
+  at about a third of the FLOPs (0.16 pt apart, no effect at one seed). The best looped layout, 3+4 at 77.99, is still
+  2.09 pt short of the 80.08 target.
+
+## Prediction check
+- 2+2 64 to 69: **wrong** (72.35, 3.4 pt above the range).
+- 2+8 73 to 74.5: **right** (73.98).
+- 2+16 73 to 74.5 (no gain over 2+10): **wrong on the range** (72.69, 0.3 pt below it); the "no gain over 2+10" part was
+  right (72.69 vs 74.11).
+- 3+1 68 to 74: **wrong** (74.27, 0.27 pt above the range).
+- 3+2 72 to 76: **wrong** (76.89, 0.89 pt above).
+- 3+4 75 to 77.5: **wrong** (77.99, 0.49 pt above).
+- 3+8 76.5 to 78: **right** (77.83).
+- Saturation at r = 4 to 8 on both lines: **right** (r = 4 on both).
+- One extra block at T = 4 is worth 3 pt or more: **wrong** (1.92 pt).
+Score: 3 of 9 right. The misses are almost all on the low side: short loops (2+2, 3+1, 3+2) did better than expected.

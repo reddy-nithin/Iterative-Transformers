@@ -1,0 +1,17 @@
+[2026-11-20 10:40:34] queue start: T39-c T39-g T39-b T39-f T39-e T39-a T39-d on GPUs 0 1
+[2026-11-20 10:40:34] started T39-c on GPU 0 (tmux itertf-T39-c-20261120)
+[2026-11-20 10:41:04] started T39-g on GPU 1 (tmux itertf-T39-g-20261120)
+[2026-11-20 11:07:35] T39-g finished on GPU 1, exit code 0
+[2026-11-20 11:07:35] started T39-b on GPU 1 (tmux itertf-T39-b-20261120)
+[2026-11-20 11:10:05] T39-c finished on GPU 0, exit code 0
+[2026-11-20 11:10:05] started T39-f on GPU 0 (tmux itertf-T39-f-20261120)
+[2026-11-20 11:34:36] T39-b finished on GPU 1, exit code 0
+[2026-11-20 11:34:36] started T39-e on GPU 1 (tmux itertf-T39-e-20261120)
+[2026-11-20 11:37:06] T39-f finished on GPU 0, exit code 0
+[2026-11-20 11:37:06] started T39-a on GPU 0 (tmux itertf-T39-a-20261120)
+[2026-11-20 12:01:37] T39-e finished on GPU 1, exit code 0
+[2026-11-20 12:01:37] started T39-d on GPU 1 (tmux itertf-T39-d-20261120)
+[2026-11-20 12:03:07] all runs started; waiting for the last ones
+[2026-11-20 12:04:07] T39-a finished on GPU 0, exit code 0
+[2026-11-20 12:27:07] T39-d finished on GPU 1, exit code 0
+[2026-11-20 12:28:07] queue done
