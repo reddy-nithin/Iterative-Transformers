@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from src.mlflow_log import NullTracker, Tracker, epoch_metrics, parse_tags, start_tracking
+from src.mlflow_log import NullTracker, Tracker, epoch_metrics, launch_command, parse_tags, start_tracking
 
 GOOD_TAGS = "task=T42,wave=4,purpose=hypothesis"
 
@@ -153,3 +153,41 @@ def test_log_epoch_failure_warns_once(tmp_path, temp_store, monkeypatch, capsys)
     assert err.count("[mlflow] WARNING: log_epoch failed") == 1
     mlflow.end_run()
     tracker.finished = True  # the run is closed; keep the atexit handler quiet
+
+
+# --- Session 2: Hydra provenance, launch command, val-prefixed runs -----------------------------------------------
+
+def test_hydra_run_dir_tag_and_artifacts(tmp_path, temp_store, monkeypatch):
+    import mlflow
+    run_dir = tmp_path / "hydra_run"
+    (run_dir / ".hydra").mkdir(parents=True)
+    (run_dir / ".hydra" / "config.yaml").write_text("lr: 0.0005\n")
+    monkeypatch.setenv("ITERTF_HYDRA_RUN_DIR", str(run_dir))
+    run_id, _ = run_small_tracked_job(tmp_path)
+    client = mlflow.MlflowClient(tracking_uri=temp_store)
+    assert client.get_run(run_id).data.tags["hydra_run_dir"] == str(run_dir)
+    assert [a.path for a in client.list_artifacts(run_id, "hydra")] == ["hydra/config.yaml"]
+
+
+def test_launch_command_names_the_entry_module(monkeypatch):
+    import sys
+    import types
+    fake_main = types.ModuleType("__main__")
+    fake_main.__spec__ = types.SimpleNamespace(name="src.train_h")
+    monkeypatch.setitem(sys.modules, "__main__", fake_main)
+    monkeypatch.setattr("sys.argv", ["/x/src/train_h.py", "a=1", "b=x y"])
+    assert launch_command() == "python -m src.train_h a=1 'b=x y'"
+
+
+def test_finish_logs_val_keys_without_warning(tmp_path, temp_store, capsys):
+    import mlflow
+    tracker = start_tracking(make_args(tmp_path), "unroll_test")
+    run_id = mlflow.active_run().info.run_id
+    json_path = tmp_path / "unroll_test.json"
+    info = {"history": [{"epoch": 1}], "final_val_acc": 3.0, "best_val_acc": 4.0, "per_loop_val_acc": [1.0, 2.0]}
+    json_path.write_text(json.dumps(info))
+    tracker.finish(info, json_path)
+    metrics = mlflow.MlflowClient(tracking_uri=temp_store).get_run(run_id).data.metrics
+    assert {"final_val_acc", "best_val_acc", "per_loop_val_acc"} <= set(metrics)
+    assert not any(k.startswith(("final_test", "best_test", "per_loop_test")) for k in metrics)
+    assert "[mlflow] WARNING" not in capsys.readouterr().err

@@ -1,0 +1,5 @@
+# @package _global_
+# Loss on the final output only (no per-loop readout, no CLS-update term, no center loss), as in T11-d.
+readout_loss: "none"
+cls_update_loss: "none"
+center_loss_weight: 0.0

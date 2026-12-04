@@ -115,6 +115,7 @@ python -m pytest -q tests
 ```
 
 Smoke test (CPU is fine, about 1 minute): `python -m src.train --model iterative --epochs 1 --subset 128 --batch-size 32 --num-workers 0 --tag _smoke`
+Hydra cards (same training, settings in conf/): `python -m src.train_h model=2p10 subset=512 epochs=1`, see conf/README.md.
 
 Real runs (GPU server, inside tmux, check `nvidia-smi` first):
 ```

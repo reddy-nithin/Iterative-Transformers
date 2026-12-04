@@ -21,6 +21,9 @@ DEFAULT_ARTIFACT_ROOT = "/storage/INSLAB/Data/nrs3qy/itertf-runs/mlflow/artifact
 DEFAULT_SYSTEM_INTERVAL_S = 60
 
 TASK_PATTERN = re.compile(r"^(T\d+|tooling)$")  # permanent task ID, or "tooling" for tooling smoke runs
+SUMMARY_KEYS = ("final_test_acc", "best_test_acc", "final_val_acc", "best_val_acc")  # run_training metric_prefix
+PER_LOOP_KEYS = ("per_loop_test_acc", "per_loop_val_acc")
+HYDRA_RUN_DIR_ENV = "ITERTF_HYDRA_RUN_DIR"  # set by src.train_h; src.train never sets it
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -102,6 +105,17 @@ def get_or_create_experiment(mlflow, name: str) -> str:
         return experiment.experiment_id
 
 
+def log_hydra_provenance(mlflow) -> None:
+    """For src.train_h runs: tag the Hydra run folder and attach its .hydra/ files (final config, overrides)."""
+    run_dir = os.environ.get(HYDRA_RUN_DIR_ENV, "")
+    if not run_dir:
+        return
+    mlflow.set_tag("hydra_run_dir", run_dir)
+    hydra_files = Path(run_dir) / ".hydra"
+    if hydra_files.is_dir():
+        mlflow.log_artifacts(str(hydra_files), artifact_path="hydra")
+
+
 class NullTracker:
     """Does nothing: used when --mlflow is off or MLflow failed to start."""
 
@@ -146,13 +160,16 @@ class Tracker(NullTracker):
             self.warn_once("log_epoch", e)
 
     def finish(self, info: dict, json_path) -> None:
-        """Final/best accuracy, per-loop curve (if any), the results JSON as artifact; run ends FINISHED."""
+        """Final/best accuracy, per-loop curve (if any), the results JSON as artifact; run ends FINISHED.
+
+        Logs whichever of the test_* / val_* summary keys `info` holds, under their own names."""
         try:
             last_epoch = int(info["history"][-1]["epoch"])
-            self.mlflow.log_metrics({"final_test_acc": float(info["final_test_acc"]),
-                                     "best_test_acc": float(info["best_test_acc"])}, step=last_epoch)
-            for loop, acc in enumerate(info.get("per_loop_test_acc", []), 1):
-                self.mlflow.log_metric("per_loop_test_acc", float(acc), step=loop)
+            summary = {key: float(info[key]) for key in SUMMARY_KEYS if key in info}
+            self.mlflow.log_metrics(summary, step=last_epoch)
+            for key in PER_LOOP_KEYS:
+                for loop, acc in enumerate(info.get(key, []), 1):
+                    self.mlflow.log_metric(key, float(acc), step=loop)
             self.mlflow.log_artifact(str(json_path))
         except Exception as e:
             self.warn_once("finish", e)
@@ -204,6 +221,7 @@ def start_tracking(args, run_name: str) -> NullTracker:
         mlflow.start_run(experiment_id=experiment_id, run_name=(getattr(args, "mlflow_run_name", None) or run_name),
                          tags=run_tags(args, run_name, user_tags), log_system_metrics=True)
         mlflow.log_params({k: str(v) for k, v in vars(args).items()})
+        log_hydra_provenance(mlflow)
         return Tracker(mlflow)
     except Exception as e:
         warn("could not start the MLflow run", e)

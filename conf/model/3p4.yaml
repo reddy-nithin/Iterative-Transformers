@@ -1,0 +1,5 @@
+# @package _global_
+# 3+4 (T39 best looped layout): blocks B0..B2 kept, B3 looped 4 times. P = 4 blocks, T = 7 passes.
+model: unroll
+unique_blocks: 4
+body_loops: 4

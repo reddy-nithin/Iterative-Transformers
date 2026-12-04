@@ -1,0 +1,5 @@
+# @package _global_
+# 2+4 (T36): blocks B0, B1 kept, B2 looped 4 times. P = 3 blocks, T = 6 passes.
+model: unroll
+unique_blocks: 3
+body_loops: 4

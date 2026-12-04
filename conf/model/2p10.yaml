@@ -1,0 +1,4 @@
+# @package _global_
+# 2+10 (T11-d layout): blocks B0, B1 kept, B2 looped 10 times. P = 3 blocks, T = 12 passes.
+model: unroll
+unique_blocks: 3
