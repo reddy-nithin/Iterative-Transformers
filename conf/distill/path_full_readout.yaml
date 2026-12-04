@@ -1,0 +1,8 @@
+# @package _global_
+# T33-g: as T33-c plus CE at every loop with EQUAL weights (mean over t = 1..10), not T13's 0.85^(10 - t)
+distill: path_full_readout
+teacher_checkpoint: /storage/INSLAB/Data/nrs3qy/checkpoints/itertf/T37-a_baseline_12blk_30ep.pt
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0

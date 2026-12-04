@@ -1,0 +1,8 @@
+# @package _global_
+# T33-b: CE + tau^2 * KL(teacher soft probs || student soft probs), tau = 4, weight 1, no fade
+distill: final_logits
+teacher_checkpoint: /storage/INSLAB/Data/nrs3qy/checkpoints/itertf/T37-a_baseline_12blk_30ep.pt
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0

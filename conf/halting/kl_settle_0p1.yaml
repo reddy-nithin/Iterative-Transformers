@@ -1,0 +1,3 @@
+# @package _global_
+# T42-a: final CE + 0.1 * mean_t KL(stopgrad(p_t) || p_(t-1)), t = 2..10
+kl_settle_weight: 0.1

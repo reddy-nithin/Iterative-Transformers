@@ -1,0 +1,3 @@
+# @package _global_
+# EMA off: current behaviour, no EMA object created
+ema_decay: 0.0

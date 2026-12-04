@@ -1,10 +1,16 @@
 # Main card for python -m src.train_h. Keys = src.train flag names with underscores. See conf/README.md.
-# _self_ stays LAST, and this file never sets a key that a group card (model/, recipe/, loss/, later groups) owns:
+# _self_ stays LAST, and this file never sets a key that a group card (model/, recipe/, loss/, ema/, gate/,
+# halting/, distill/, loop_extras/) owns:
 # those keys belong to the cards; change them with an override (epochs=1), not here.
 defaults:
   - model: 2p10
   - recipe: t11d
   - loss: final_only
+  - ema: none
+  - gate: none
+  - halting: none
+  - distill: none
+  - loop_extras: none
   - _self_
 
 mlflow:

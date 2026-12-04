@@ -1,0 +1,8 @@
+# @package _global_
+# no distillation: current behaviour (T11-d)
+distill: none
+teacher_checkpoint: null
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0

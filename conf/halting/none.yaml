@@ -1,0 +1,3 @@
+# @package _global_
+# no KL settle term: current behaviour (T11-d)
+kl_settle_weight: 0.0

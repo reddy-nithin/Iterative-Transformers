@@ -9,6 +9,19 @@ src.train flag is an error.
 
 With no overrides you get the T11-d run: 2+10, 30 epochs, lr 5e-4.
 
+Session 3 groups (the `none` card of each is current behaviour and is the default; pick at most one non-`none` card
+from gate/halting/distill/loop_extras per run):
+
+| Group | Cards | What it changes | Task |
+|---|---|---|---|
+| `ema/` | none, decay0p999 | EMA of the weights, evaluation only (`--ema-decay`) | all wave-4 runs |
+| `gate/` | none, literal, whole, mlp_only | learned gate on the looped CLS update (`--cls-gate`) | T43 |
+| `halting/` | none, kl_settle_0p1, kl_settle_1p0 | KL settle term (`--kl-settle-weight`) | T42 |
+| `loop_extras/` | none, scales, registers | per-loop scales (`--loop-scales`) or 4 registers (`--registers`) | T45 |
+| `distill/` | none + 7 arms | copying the T37 teacher (`--distill` and friends) | T33 |
+
+Card names avoid dots and on/off (`0p1` = 0.1; YAML may read on/off as true/false).
+
 Rules for writing cards: one key lives in one card only; train.yaml never sets a key a group card owns;
 `_self_` stays last in the defaults list; floats with a decimal point (5.0e-4); quote "none".
 

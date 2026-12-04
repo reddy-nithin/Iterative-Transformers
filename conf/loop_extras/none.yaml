@@ -1,0 +1,4 @@
+# @package _global_
+# no per-loop scales, no registers: current behaviour (T11-d)
+loop_scales: false
+registers: 0

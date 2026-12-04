@@ -1,0 +1,4 @@
+# @package _global_
+# T45-b: 4 learned register tokens, init N(0, 0.02), no position embedding, carried through every loop
+loop_scales: false
+registers: 4

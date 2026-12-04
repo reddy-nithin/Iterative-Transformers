@@ -1,0 +1,3 @@
+# @package _global_
+# EMA of the weights at decay 0.999, evaluation only (wave 3 rule: every run from now on)
+ema_decay: 0.999

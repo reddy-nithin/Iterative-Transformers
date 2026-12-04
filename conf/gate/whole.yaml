@@ -1,0 +1,4 @@
+# @package _global_
+# T43-b: new CLS = x + alpha * (a + m), alpha scales the whole loop change
+cls_gate: whole
+cls_gate_bias: 3.0

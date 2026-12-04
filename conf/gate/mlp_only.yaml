@@ -1,0 +1,4 @@
+# @package _global_
+# T43-c: new CLS = x + a + alpha * m, alpha scales only the MLP part
+cls_gate: mlp_only
+cls_gate_bias: 3.0

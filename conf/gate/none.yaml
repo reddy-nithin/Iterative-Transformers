@@ -1,0 +1,4 @@
+# @package _global_
+# no gate on the CLS update: current behaviour (T11-d)
+cls_gate: none
+cls_gate_bias: 3.0

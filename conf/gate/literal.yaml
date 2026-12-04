@@ -1,0 +1,4 @@
+# @package _global_
+# T43-a: new CLS = (1 - alpha) * h + alpha * m, Dr. Uddin's formula as written
+cls_gate: literal
+cls_gate_bias: 3.0

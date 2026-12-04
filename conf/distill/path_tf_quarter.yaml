@@ -1,0 +1,8 @@
+# @package _global_
+# T33-c: CE + path loss all training; teacher forcing fades 0.5 -> 0 over the first 25% (Raptor)
+distill: path_tf_quarter
+teacher_checkpoint: /storage/INSLAB/Data/nrs3qy/checkpoints/itertf/T37-a_baseline_12blk_30ep.pt
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0
