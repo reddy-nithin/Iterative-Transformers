@@ -6,10 +6,12 @@ import timm
 import torch
 from torch import nn
 
+from src.cls_gate import GatedCLSBlock
 from src.cls_only_loop import CLSOnlyBlock
 from src.concat_inject import ConcatInjectBody
 from src.coverage_mask import CoverageMaskLoop
 from src.head_body_tail import InjectedLoop
+from src.loop_extras import LoopScaledBlock, add_registers
 from src.lora_loop import LoRALoopBlocks
 from src.zero_mean_value import ZeroMeanValueBlock
 
@@ -85,6 +87,10 @@ def build_unrolled(
     concat_inject: bool = False,
     body_loops: int | None = None,
     body_init_range: tuple[int, int] | None = None,
+    cls_gate: str = "none",
+    cls_gate_bias: float = 3.0,
+    loop_scales: bool = False,
+    registers: int = 0,
 ) -> nn.Module:
     """Progressive unrolling: the first `unique_blocks - 1` pretrained blocks keep their own weights, and
     pretrained block `unique_blocks - 1` fills every remaining slot (one shared object).
@@ -104,6 +110,11 @@ def build_unrolled(
     `body_init_range=(start, end)` (T38): the repeated block starts as the element-wise mean of pretrained blocks
     start..end (inclusive, 0-based) instead of block `unique_blocks - 1` (default None, as before). Plain layout only;
     the parameter count does not change.
+    `cls_gate` in {literal, whole, mlp_only} (T43): learned gate alpha on the repeated block's CLS update
+    (`src.cls_gate.GatedCLSBlock`, +dim+1 parameters, b starts at `cls_gate_bias`); "none" = as before.
+    `loop_scales=True` (T45-a): per-loop scales from the loop number (`src.loop_extras.LoopScaledBlock`, +9,824).
+    `registers=N` (T45-b): N learned register tokens after the patches (`src.loop_extras.add_registers`, +N*dim).
+    These three are plain-layout only, at most one of them per model (one change per run).
     """
     model = source if source is not None else build_baseline(num_classes, pretrained)
     blocks = list(model.blocks)
@@ -125,6 +136,24 @@ def build_unrolled(
     if sum([coverage_mask, coverage_mask_v2_eta is not None, zero_mean_value, cls_only_loop, concat_inject]) > 1:
         raise ValueError("pick at most one of coverage_mask (T14), coverage_mask_v2_eta (T16), zero_mean_value (T20), "
                          "cls_only_loop (T28), concat_inject (T29)")
+    extras = {"cls_gate": cls_gate != "none", "loop_scales": loop_scales, "registers": registers != 0}
+    if any(extras.values()):
+        if sum(extras.values()) > 1:
+            raise ValueError("pick at most one of cls_gate (T43), loop_scales (T45-a), registers (T45-b)")
+        if coverage_mask or coverage_mask_v2_eta is not None or zero_mean_value or cls_only_loop or concat_inject:
+            raise ValueError("cls_gate / loop_scales / registers work with the plain unrolled layout only")
+    if registers < 0:
+        raise ValueError(f"registers must be >= 0, got {registers}")
+    if cls_gate != "none":
+        looped = GatedCLSBlock(repeated, cls_gate, n_loops, model.embed_dim, cls_gate_bias)
+        model.blocks = nn.Sequential(*distinct, *[looped] * n_loops)
+        return model
+    if loop_scales:
+        looped = LoopScaledBlock(repeated, n_loops, model.embed_dim)
+        model.blocks = nn.Sequential(*distinct, *[looped] * n_loops)
+        return model
+    if registers:
+        add_registers(model, registers)
     if coverage_mask:
         model.blocks = CoverageMaskLoop(distinct, repeated, n_loops)
     elif coverage_mask_v2_eta is not None:

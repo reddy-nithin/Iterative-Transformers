@@ -191,3 +191,25 @@ def test_finish_logs_val_keys_without_warning(tmp_path, temp_store, capsys):
     assert {"final_val_acc", "best_val_acc", "per_loop_val_acc"} <= set(metrics)
     assert not any(k.startswith(("final_test", "best_test", "per_loop_test")) for k in metrics)
     assert "[mlflow] WARNING" not in capsys.readouterr().err
+
+
+# --- Session 3: a crashed job closes its run (Hydra multirun keeps the process alive) -----------------------------
+
+def test_crash_in_run_training_ends_the_run_failed(tmp_path, temp_store, monkeypatch):
+    import mlflow
+
+    from src.train import parse_args
+    from src.train_core import run_training
+
+    def broken_loaders(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("src.train_core.make_loaders", broken_loaders)
+    args = parse_args(["--model", "unroll", "--unique-blocks", "3", "--body-loops", "2", "--out-dir", str(tmp_path),
+                       "--mlflow", "--mlflow-tags", GOOD_TAGS, "--mlflow-experiment", "itertf-test"])
+    with pytest.raises(RuntimeError, match="boom"):
+        run_training(args)
+    assert mlflow.active_run() is None
+    runs = mlflow.MlflowClient(tracking_uri=temp_store).search_runs(
+        [mlflow.get_experiment_by_name("itertf-test").experiment_id])
+    assert [r.info.status for r in runs] == ["FAILED"]

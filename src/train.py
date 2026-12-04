@@ -18,7 +18,9 @@ from src.metrics import count_gflops, count_params, measure_throughput
 from src.mlflow_log import start_tracking
 from src.models import NUM_CLASSES, build
 from src.center_loss import center_loss, ema_update, loop_features
+from src.cls_gate import CLS_GATES
 from src.cls_update_loss import CLS_UPDATE_LOSSES, cls_update_penalty
+from src.distill import DISTILL_MODES
 from src.per_loop_readout import READOUT_LOSSES, per_loop_logits, per_loop_logits_and_cls, readout_loss
 from src.random_loops import forward_loops, sample_loops
 
@@ -74,6 +76,33 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--readout-loss", choices=READOUT_LOSSES, default="none",
                    help="looped models: train on a readout after every body loop (T13; src.per_loop_readout); "
                         "none = only the final output, as before")
+    p.add_argument("--ema-decay", type=float, default=0.0,
+                   help="EMA of the weights at this decay, evaluation only (src.ema); 0 = off, default = as before")
+    p.add_argument("--cls-gate", choices=CLS_GATES, default="none",
+                   help="unroll: learned gate on the looped block's CLS update (T43; src.cls_gate); "
+                        "none = default = as before")
+    p.add_argument("--cls-gate-bias", type=float, default=3.0,
+                   help="with --cls-gate: starting gate bias b (alpha = sigmoid(b) about 0.95); default = as before")
+    p.add_argument("--kl-settle-weight", type=float, default=0.0,
+                   help="unroll, final-only loss: add weight * mean_t KL(stopgrad(p_t) || p_(t-1)) (T42; "
+                        "src.kl_settle); 0 = off, default = as before")
+    p.add_argument("--loop-scales", action="store_true",
+                   help="unroll: per-loop scales s_attn, s_mlp, s_out from the loop number (T45-a; src.loop_extras); "
+                        "off = default = as before")
+    p.add_argument("--registers", type=int, default=0,
+                   help="unroll: this many learned register tokens (T45-b; src.loop_extras); 0 = default = as before")
+    p.add_argument("--distill", choices=DISTILL_MODES, default="none",
+                   help="unroll: copy a frozen teacher (T33; src.distill); none = default = as before")
+    p.add_argument("--teacher-checkpoint", default=None,
+                   help="with --distill: the teacher checkpoint (required then); default = as before")
+    p.add_argument("--distill-weight", type=float, default=1.0,
+                   help="with --distill: weight of the copying loss; default = as before")
+    p.add_argument("--distill-tau", type=float, default=4.0,
+                   help="with --distill final_logits: temperature tau; default = as before")
+    p.add_argument("--path-cls-weight", type=float, default=2.0,
+                   help="with --distill path_*: CLS weight w_cls in the path loss; default = as before")
+    p.add_argument("--path-beta", type=float, default=1.0,
+                   help="with --distill path_*: path loss weight beta; default = as before")
     p.add_argument("--epochs", type=int, default=10)
     p.add_argument("--batch-size", type=int, default=128)
     p.add_argument("--lr", type=float, default=1e-4)
@@ -127,6 +156,12 @@ def model_kwargs(args) -> dict:
             kwargs["body_loops"] = args.body_loops
         if getattr(args, "body_init_range", None) is not None:  # same: only when set
             kwargs["body_init_range"] = tuple(args.body_init_range)
+        if getattr(args, "cls_gate", "none") != "none":  # same: only when on (T43)
+            kwargs.update(cls_gate=args.cls_gate, cls_gate_bias=args.cls_gate_bias)
+        if getattr(args, "loop_scales", False):  # same: only when on (T45-a)
+            kwargs["loop_scales"] = True
+        if getattr(args, "registers", 0):  # same: only when on (T45-b)
+            kwargs["registers"] = args.registers
         return kwargs
     if args.model == "hbt":
         kwargs = {"head_blocks": args.head_blocks, "tail_blocks": args.tail_blocks, "inject": args.inject}
@@ -172,6 +207,38 @@ def check_options(args) -> None:
         raise ValueError("--center-loss-weight needs --readout-loss every_loop and no --cls-update-loss (T30)")
     if args.random_loops and args.readout_loss != "none":
         raise ValueError("--random-loops uses the final-only loss (T31); drop --readout-loss")
+    check_wave4_options(args)
+
+def check_wave4_options(args) -> None:
+    """Reject combinations the wave-4 options (EMA, T43 gate, T42 KL settle, T45 scales/registers, T33 distill) do
+    not support. Older callers build args without these dests: missing = off."""
+    ema_decay = getattr(args, "ema_decay", 0.0)
+    if not 0.0 <= ema_decay < 1.0:
+        raise ValueError("--ema-decay must be in [0, 1)")
+    gate, kl = getattr(args, "cls_gate", "none"), getattr(args, "kl_settle_weight", 0.0)
+    scales, registers = getattr(args, "loop_scales", False), getattr(args, "registers", 0)
+    distill = getattr(args, "distill", "none")
+    looped_options = {"--cls-gate": gate != "none", "--kl-settle-weight": kl != 0.0, "--loop-scales": scales,
+                      "--registers": registers != 0, "--distill": distill != "none"}
+    for flag, on in looped_options.items():
+        if on and args.model != "unroll":
+            raise ValueError(f"{flag} works with --model unroll only")
+    if kl < 0:
+        raise ValueError("--kl-settle-weight must be >= 0")
+    if registers < 0:
+        raise ValueError("--registers must be >= 0")
+    if kl > 0 or distill != "none":
+        name = "--kl-settle-weight" if kl > 0 else "--distill"
+        if args.readout_loss != "none" or args.random_loops or args.center_loss_weight > 0:
+            raise ValueError(f"{name} adds to the final-only loss: drop --readout-loss, --random-loops and "
+                             "--center-loss-weight")
+    if kl > 0 and distill != "none":
+        raise ValueError("pick one of --kl-settle-weight (T42) and --distill (T33)")
+    if distill != "none":
+        if not getattr(args, "teacher_checkpoint", None):
+            raise ValueError("--distill needs --teacher-checkpoint")
+        if gate != "none" or scales or registers:
+            raise ValueError("--distill works with the plain 2+r loop only (no --cls-gate, --loop-scales, --registers)")
 
 
 def coverage_eta(model: nn.Module) -> float | None:

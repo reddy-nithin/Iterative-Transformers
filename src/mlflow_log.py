@@ -21,7 +21,8 @@ DEFAULT_ARTIFACT_ROOT = "/storage/INSLAB/Data/nrs3qy/itertf-runs/mlflow/artifact
 DEFAULT_SYSTEM_INTERVAL_S = 60
 
 TASK_PATTERN = re.compile(r"^(T\d+|tooling)$")  # permanent task ID, or "tooling" for tooling smoke runs
-SUMMARY_KEYS = ("final_test_acc", "best_test_acc", "final_val_acc", "best_val_acc")  # run_training metric_prefix
+SUMMARY_KEYS = ("final_test_acc", "best_test_acc", "final_val_acc", "best_val_acc", "final_ema_test_acc",
+                "final_ema_val_acc", "teacher_test_acc", "teacher_val_acc")  # run_training metric_prefix
 PER_LOOP_KEYS = ("per_loop_test_acc", "per_loop_val_acc")
 HYDRA_RUN_DIR_ENV = "ITERTF_HYDRA_RUN_DIR"  # set by src.train_h; src.train never sets it
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -126,6 +127,9 @@ class NullTracker:
         """No-op."""
 
     def finish(self, info: dict, json_path) -> None:
+        """No-op."""
+
+    def end_if_unfinished(self) -> None:
         """No-op."""
 
 
