@@ -15,6 +15,7 @@ from torch import nn
 
 from src.data import make_loaders
 from src.metrics import count_gflops, count_params, measure_throughput
+from src.mlflow_log import start_tracking
 from src.models import NUM_CLASSES, build
 from src.center_loss import center_loss, ema_update, loop_features
 from src.cls_update_loss import CLS_UPDATE_LOSSES, cls_update_penalty
@@ -88,6 +89,13 @@ def parse_args():
     p.add_argument("--tag", default="", help="suffix for output filenames")
     p.add_argument("--save-checkpoint", default=None,
                    help="write model weights here after every epoch (keep it out of the repo)")
+    p.add_argument("--mlflow", action="store_true",
+                   help="log this run to MLflow (needs MLFLOW_TRACKING_URI and --mlflow-tags); off = as before")
+    p.add_argument("--mlflow-tags", default=None,
+                   help='with --mlflow: "task=T42,wave=4,purpose=hypothesis[,key=value...]" (task, wave, purpose required)')
+    p.add_argument("--mlflow-experiment", default="itertf-tasks", help="with --mlflow: MLflow experiment name")
+    p.add_argument("--mlflow-run-name", default=None,
+                   help="with --mlflow: name shown in the dashboard, e.g. T43-a-s0 (default: model plus --tag)")
     return p.parse_args()
 
 
@@ -285,10 +293,11 @@ def forward_random_loops(model, x, y, criterion, n_loops: int) -> tuple[torch.Te
 def main():
     args = parse_args()
     check_options(args)
+    name = f"{args.model}{args.tag}"
+    tracker = start_tracking(args, name)  # before set_seed: MLflow start-up cannot shift the training random numbers
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = device.type == "cuda"
-    name = f"{args.model}{args.tag}"
     out_dir = Path(args.out_dir)
     out_dir.mkdir(exist_ok=True)
 
@@ -306,6 +315,7 @@ def main():
     }
     print(f"[{name}] params={info['params']:,} GFLOPs={info['gflops']:.2f} "
           f"throughput={info['throughput_img_s']:.0f} img/s", flush=True)
+    tracker.log_info(info)
 
     groups = make_param_groups(model, args.lr, args.head_lr, args.lora_lr)
     print(f"[{name}] param groups: " + ", ".join(
@@ -372,6 +382,7 @@ def main():
         if (args.readout_loss != "none" or loop_rng is not None) and device.type == "cuda":
             rec["peak_mem_gb"] = round(torch.cuda.max_memory_allocated(device) / 2**30, 2)
         history.append(rec)
+        tracker.log_epoch(rec)
         print(f"[{name}] epoch {rec['epoch']}/{args.epochs} loss={rec['train_loss']:.4f} "
               f"test_loss={test_loss:.4f} train_acc={rec['train_acc']:.2f} "
               f"acc={acc:.2f} lr={rec['lr']:.2e} ({rec['epoch_time_s']:.0f}s)" + (f" eta={eta:.4f}" if eta is not None else ""),
@@ -387,6 +398,7 @@ def main():
         print(f"[{name}] per-loop test acc: " + " ".join(
             f"{t}:{a:.2f}" for t, a in enumerate(info["per_loop_test_acc"], 1)), flush=True)
         (out_dir / f"{name}.json").write_text(json.dumps(info, indent=2))
+    tracker.finish(info, out_dir / f"{name}.json")
 
 
 if __name__ == "__main__":
