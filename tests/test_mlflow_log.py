@@ -213,3 +213,26 @@ def test_crash_in_run_training_ends_the_run_failed(tmp_path, temp_store, monkeyp
     runs = mlflow.MlflowClient(tracking_uri=temp_store).search_runs(
         [mlflow.get_experiment_by_name("itertf-test").experiment_id])
     assert [r.info.status for r in runs] == ["FAILED"]
+
+
+def test_append_analysis_finds_run_by_tags(tmp_path, temp_store, capsys):
+    import mlflow
+
+    from src.mlflow_log import append_analysis, find_training_run
+    tags = "task=T43,wave=4,purpose=hypothesis,arm=a"
+    tracker = start_tracking(make_args(tmp_path, mlflow_tags=tags, seed=0), "unroll_test")
+    run_id = mlflow.active_run().info.run_id
+    tracker.finish({"history": [{"epoch": 1}], "final_test_acc": 1.0, "best_test_acc": 1.0}, tmp_path / "none.json")
+    artifact = tmp_path / "plot.txt"
+    artifact.write_text("x")
+    assert append_analysis("T43", "a", {"alpha_mean": {1: 0.9, 2: 0.8}}, {"exit_tau": 0.5}, [artifact],
+                           experiment="itertf-test")
+    client = mlflow.MlflowClient(tracking_uri=temp_store)
+    assert [(m.step, m.value) for m in client.get_metric_history(run_id, "alpha_mean")] == [(1, 0.9), (2, 0.8)]
+    assert client.get_run(run_id).data.metrics["exit_tau"] == 0.5
+    assert client.get_run(run_id).info.status == "FINISHED"
+    assert [a.path for a in client.list_artifacts(run_id, "analysis")] == ["analysis/plot.txt"]
+    with pytest.raises(LookupError):
+        find_training_run(mlflow, "T43", "b", experiment="itertf-test")
+    assert not append_analysis("T43", "b", {}, {}, [], experiment="itertf-test")  # no match: warning only
+    assert "[mlflow] WARNING" in capsys.readouterr().err

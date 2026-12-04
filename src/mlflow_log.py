@@ -235,3 +235,47 @@ def start_tracking(args, run_name: str) -> NullTracker:
         except Exception:  # the store is already broken; the warning above says so
             pass
         return NullTracker()
+
+
+# --- appending post-training analysis to the training run (Session 3 analysis scripts) ----------------------------
+
+def find_training_run(mlflow, task: str, arm: str, seed: int = 0, experiment: str = DEFAULT_EXPERIMENT):
+    """The one FINISHED hypothesis run with these tags and seed (found by tags, never by name). Raises LookupError
+    when zero or several runs match, so the caller can stop that analysis and write a gotcha."""
+    experiment_obj = mlflow.get_experiment_by_name(experiment)
+    if experiment_obj is None:
+        raise LookupError(f"no MLflow experiment {experiment!r}")
+    runs = mlflow.search_runs(
+        experiment_ids=[experiment_obj.experiment_id], output_format="list",
+        filter_string=(f"tags.task = '{task}' and tags.arm = '{arm}' and tags.purpose = 'hypothesis' "
+                       f"and params.seed = '{seed}' and attributes.status = 'FINISHED'"))
+    if len(runs) != 1:
+        raise LookupError(f"expected exactly one FINISHED hypothesis run for task={task} arm={arm} seed={seed}, "
+                          f"found {len(runs)}")
+    return runs[0]
+
+
+def append_analysis(task: str, arm: str, per_loop: dict[str, dict[int, float]], single: dict[str, float],
+                    artifacts: list, seed: int = 0, experiment: str = DEFAULT_EXPERIMENT) -> bool:
+    """Log analysis numbers into the training run: per_loop[name] = {loop t: value} (step = t), single values at
+    step 0, and artifact files. Results must already be on disk: any MLflow failure only warns. True if logged."""
+    uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if not uri:
+        print("[mlflow] WARNING: MLFLOW_TRACKING_URI is not set; analysis not appended", file=sys.stderr, flush=True)
+        return False
+    try:
+        import mlflow
+        mlflow.set_tracking_uri(uri)
+        run = find_training_run(mlflow, task, arm, seed, experiment)
+        with mlflow.start_run(run_id=run.info.run_id):
+            for name, values in per_loop.items():
+                for step, value in sorted(values.items()):
+                    if value is not None:
+                        mlflow.log_metric(name, float(value), step=int(step))
+            mlflow.log_metrics({k: float(v) for k, v in single.items() if v is not None})
+            for path in artifacts:
+                mlflow.log_artifact(str(path), artifact_path="analysis")
+        return True
+    except Exception as e:  # noqa: BLE001 - analysis files are already written; MLflow is a copy
+        print(f"[mlflow] WARNING: appending {task}-{arm} analysis failed: {e!r}", file=sys.stderr, flush=True)
+        return False
