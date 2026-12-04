@@ -9,3 +9,8 @@ results/*
 !results/.gitkeep
 notebooks/nb_results/
 notebooks/*.executed.ipynb
+
+# smoke outputs, inbox backups, storage shortcut (2026-12-04)
+tasks/*/results/smoke/
+VAULT_INBOX.md.bak-*
+/runs
