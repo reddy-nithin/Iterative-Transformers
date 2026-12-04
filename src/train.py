@@ -25,7 +25,8 @@ from src.random_loops import forward_loops, sample_loops
 CENTER_WARMUP_EPOCHS = 1  # T30: alpha = 0 during the first epoch while the prototypes warm up
 
 
-def parse_args():
+def build_parser() -> argparse.ArgumentParser:
+    """The src.train flag parser (every flag, default and help text in one place; src.train_h reuses it)."""
     p = argparse.ArgumentParser()
     p.add_argument("--model", choices=["baseline", "scratch", "iterative", "lora", "unroll", "hbt"], required=True)
     p.add_argument("--block-idx", type=int, default=0, help="which pretrained block to reuse (init=block)")
@@ -96,7 +97,12 @@ def parse_args():
     p.add_argument("--mlflow-experiment", default="itertf-tasks", help="with --mlflow: MLflow experiment name")
     p.add_argument("--mlflow-run-name", default=None,
                    help="with --mlflow: name shown in the dashboard, e.g. T43-a-s0 (default: model plus --tag)")
-    return p.parse_args()
+    return p
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse src.train flags. argv=None reads sys.argv, as before."""
+    return build_parser().parse_args(argv)
 
 
 def model_kwargs(args) -> dict:
@@ -132,13 +138,14 @@ def model_kwargs(args) -> dict:
 
 
 def save_checkpoint(path: str, model: nn.Module, model_name: str, kwargs: dict, epoch: int, test_acc: float,
-                    extra: dict | None = None) -> None:
+                    extra: dict | None = None, *, score_key: str = "test_acc") -> None:
     """Weights plus what is needed to rebuild the model (`src.models.build(model_name, **kwargs)`). `extra` adds
-    keys that are not part of the model (T30: the EMA class prototypes)."""
+    keys that are not part of the model (T30: the EMA class prototypes). `score_key` names the accuracy entry
+    ("val_acc" when training is scored on a validation split; default unchanged)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"model": model_name, "model_kwargs": kwargs, "state_dict": model.state_dict(),
-                "epoch": epoch, "test_acc": test_acc, **(extra or {})}, path)
+                "epoch": epoch, score_key: test_acc, **(extra or {})}, path)
 
 
 def check_options(args) -> None:
@@ -291,114 +298,10 @@ def forward_random_loops(model, x, y, criterion, n_loops: int) -> tuple[torch.Te
 
 
 def main():
+    from src.train_core import run_training  # imported here: train_core imports helpers from this module
     args = parse_args()
     check_options(args)
-    name = f"{args.model}{args.tag}"
-    tracker = start_tracking(args, name)  # before set_seed: MLflow start-up cannot shift the training random numbers
-    set_seed(args.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_amp = device.type == "cuda"
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(exist_ok=True)
-
-    model = build(args.model, **model_kwargs(args)).to(device)
-    train_loader, val_loader = make_loaders(
-        model, args.data_root, args.batch_size, args.num_workers, args.subset, args.seed
-    )
-
-    info = {
-        "args": vars(args),
-        "device": str(device),
-        "params": count_params(model),
-        "gflops": count_gflops(model, device),
-        "throughput_img_s": measure_throughput(model, device),
-    }
-    print(f"[{name}] params={info['params']:,} GFLOPs={info['gflops']:.2f} "
-          f"throughput={info['throughput_img_s']:.0f} img/s", flush=True)
-    tracker.log_info(info)
-
-    groups = make_param_groups(model, args.lr, args.head_lr, args.lora_lr)
-    print(f"[{name}] param groups: " + ", ".join(
-        f"{sum(p.numel() for p in g['params']):,} @ lr {g['base_lr']:g}" for g in groups), flush=True)
-    opt = torch.optim.AdamW(groups, weight_decay=args.weight_decay)
-    criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
-    scaler = torch.amp.GradScaler(enabled=use_amp)
-    steps_per_epoch = len(train_loader)
-    total_steps = args.epochs * steps_per_epoch
-    warmup_steps = int(args.warmup_epochs * steps_per_epoch)
-
-    use_center = args.center_loss_weight > 0
-    prototypes = torch.zeros(NUM_CLASSES, model.embed_dim, device=device) if use_center else None
-    loop_rng = np.random.default_rng(args.seed) if args.random_loops else None  # own stream: data order unchanged
-    history, step = [], 0
-    for epoch in range(args.epochs):
-        model.train()
-        t0, loss_sum, ce_final_sum = time.time(), 0.0, 0.0
-        train_correct = train_seen = 0
-        center_sum, loops_sum = 0.0, 0
-        alpha = (0.0 if epoch < CENTER_WARMUP_EPOCHS else args.center_loss_weight) if use_center else 0.0
-        for x, y in train_loader:
-            for g in opt.param_groups:
-                g["lr"] = cosine_lr(step, total_steps, warmup_steps, g["base_lr"])
-            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
-            with torch.autocast(device.type, enabled=use_amp):
-                if use_center:
-                    logits, loss, ce_final, center, z_final = forward_and_center_loss(
-                        model, x, y, criterion, args.readout_loss, prototypes, alpha)
-                elif loop_rng is not None:
-                    n_loops = sample_loops(loop_rng)
-                    loops_sum += n_loops
-                    logits, loss, ce_final = forward_random_loops(model, x, y, criterion, n_loops)
-                else:
-                    logits, loss, ce_final = forward_and_loss(model, x, y, criterion, args.readout_loss,
-                                                         args.cls_update_loss)
-            opt.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.step(opt)
-            scaler.update()
-            if use_center:
-                prototypes = ema_update(prototypes, z_final, y)
-                center_sum += center.item()
-            loss_sum += loss.item()
-            ce_final_sum += ce_final.item()
-            # running train acc: augmented batches, train mode, weights changing within the epoch (no extra pass)
-            train_correct += (logits.argmax(1) == y).sum().item()
-            train_seen += y.numel()
-            step += 1
-        acc, test_loss = evaluate(model, val_loader, device, use_amp, criterion)
-        rec = {"epoch": epoch + 1, "train_loss": loss_sum / steps_per_epoch, "test_loss": test_loss,
-               "train_acc": 100.0 * train_correct / train_seen, "test_acc": acc, "epoch_time_s": time.time() - t0,
-               "lr": opt.param_groups[0]["lr"]}  # lr of the epoch's last step (first param group)
-        eta = coverage_eta(model)
-        if eta is not None:
-            rec["eta"] = round(eta, 5)
-        if args.readout_loss != "none":  # train_loss is then the per-loop loss; keep the final-output CE comparable
-            rec["train_ce_final"] = ce_final_sum / steps_per_epoch
-        if use_center:
-            rec["center_alpha"] = alpha
-            rec["train_center_loss"] = center_sum / steps_per_epoch  # unweighted, logged in every epoch
-        if loop_rng is not None:
-            rec["mean_train_loops"] = loops_sum / steps_per_epoch
-        if (args.readout_loss != "none" or loop_rng is not None) and device.type == "cuda":
-            rec["peak_mem_gb"] = round(torch.cuda.max_memory_allocated(device) / 2**30, 2)
-        history.append(rec)
-        tracker.log_epoch(rec)
-        print(f"[{name}] epoch {rec['epoch']}/{args.epochs} loss={rec['train_loss']:.4f} "
-              f"test_loss={test_loss:.4f} train_acc={rec['train_acc']:.2f} "
-              f"acc={acc:.2f} lr={rec['lr']:.2e} ({rec['epoch_time_s']:.0f}s)" + (f" eta={eta:.4f}" if eta is not None else ""),
-              flush=True)
-        # write every epoch so a crash / dropped session still leaves partial results
-        info.update(history=history, final_test_acc=acc, best_test_acc=max(h["test_acc"] for h in history))
-        (out_dir / f"{name}.json").write_text(json.dumps(info, indent=2))
-        if args.save_checkpoint:
-            extra = {"prototypes": prototypes.cpu()} if use_center else None
-            save_checkpoint(args.save_checkpoint, model, args.model, model_kwargs(args), rec["epoch"], acc, extra)
-    if args.readout_loss != "none":
-        info["per_loop_test_acc"] = evaluate_per_loop(model, val_loader, device, use_amp)
-        print(f"[{name}] per-loop test acc: " + " ".join(
-            f"{t}:{a:.2f}" for t, a in enumerate(info["per_loop_test_acc"], 1)), flush=True)
-        (out_dir / f"{name}.json").write_text(json.dumps(info, indent=2))
-    tracker.finish(info, out_dir / f"{name}.json")
+    run_training(args)
 
 
 if __name__ == "__main__":
