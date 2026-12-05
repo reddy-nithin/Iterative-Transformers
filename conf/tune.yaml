@@ -1,0 +1,54 @@
+# Card for python -m src.tune (Session 4). Training settings are NOT repeated here: this file composes Session 2/3's
+# own train.yaml (its model / recipe / loss / ema / gate / halting / distill / loop_extras cards and run keys), so a
+# tune run and a train_h run of the same card read the very same YAML. Everything tune-only sits under `tune:`;
+# src.tune.base_args() strips it before cfg_to_args. Floats always with a decimal point (5.0e-4, not 5e-4).
+defaults:
+  - train
+  - _self_
+
+tune:
+  mode: study          # study | fixed | canary | report | equivalence
+  study:
+    name: ???          # required. One study = one question; never reuse a name for a new question
+    n_trials: 1        # per worker process
+    max_total_trials: null
+    sampler_seed: null # parallel workers must not share a seed
+    enqueue_recipe: true
+    pruner:
+      n_startup_trials: 5
+      n_warmup_steps: 5
+      patience: 3      # PatientPruner ON (Nithin, 2026-12-04)
+  tags:
+    task: ???          # "tooling" or T<n>
+    wave: ???
+    purpose: ???       # study | smoke | canary | equivalence
+  search:
+    lr: {low: 1.0e-4, high: 2.0e-3, log: true}
+    weight_decay: {low: 1.0e-2, high: 2.0e-1, log: true}
+    warmup_epochs: {low: 0, high: 3}
+  data:
+    split_file: splits/val_seed0.json
+  paths:
+    runs_root: runs                              # gitignored symlink to /storage/INSLAB/Data/nrs3qy/itertf-runs
+    optuna_dir: ${tune.paths.runs_root}/optuna
+    trial_json_dir: ${tune.paths.runs_root}/optuna/trial_json
+    checkpoint_dir: ${tune.paths.runs_root}/checkpoints/tune
+  mlflow:
+    enabled: true
+    experiment: itertf-optuna
+    system_metrics_interval_s: 30
+  canary:
+    epochs: 3
+    reference: null    # [e1, e2, e3] val acc, filled in after step S8
+    tolerance_pt: 1.0
+  report:
+    out_dir: ${tune.paths.runs_root}/optuna/reports/${tune.study.name}
+  layout_info:         # for MLflow tags only; keyed by the chosen model card name
+    2p10:  {layout: "2+10", P: 3, T: 12}
+    3p4:   {layout: "3+4",  P: 4, T: 7}
+    2p4:   {layout: "2+4",  P: 3, T: 6}
+    12blk: {layout: "12",   P: 12, T: 12}
+
+hydra:
+  run:
+    dir: ${tune.paths.runs_root}/hydra/tune/${oc.select:tune.study.name,nostudy}/${now:%Y-%m-%d_%H-%M-%S}_pid${pid:}
