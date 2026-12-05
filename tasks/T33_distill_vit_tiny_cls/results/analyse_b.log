@@ -1,0 +1,3 @@
+[T33-b] loop top-1 [1.37, 4.07, 10.69, 30.06, 54.21, 66.05, 70.92, 72.98, 73.77, 73.96]; CLS cosine with teacher [0.913, 0.867, 0.789, 0.651, 0.51, 0.437, 0.382, 0.328, 0.28, 0.396]; mean epoch 60.12536408106486
+2026/12/04 19:16:22 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at /home/nrs3qy/itertf/.venv/lib/python3.12/site-packages/mlflow/assistant/skills/mlflow-trace-instrumentation/SKILL.md before writing any tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+EXIT 0

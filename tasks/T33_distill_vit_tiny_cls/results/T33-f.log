@@ -1,0 +1,86 @@
+== 2026-12-04T19:28:24-06:00 GPU=2 commit=d7fea36
+== --cfg job:
+model: unroll
+unique_blocks: 3
+epochs: 30
+lr: 0.0005
+weight_decay: 0.05
+warmup_epochs: 1.0
+batch_size: 128
+readout_loss: none
+cls_update_loss: none
+center_loss_weight: 0.0
+ema_decay: 0.999
+cls_gate: none
+cls_gate_bias: 3.0
+kl_settle_weight: 0.0
+distill: path_off_half
+teacher_checkpoint: /storage/INSLAB/Data/nrs3qy/checkpoints/itertf/T37-a_baseline_12blk_30ep.pt
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0
+loop_scales: false
+registers: 0
+mlflow:
+  enabled: true
+  experiment: itertf-tasks
+  run_name: T33-f-s0
+  tags:
+    task: T33
+    wave: 4
+    purpose: hypothesis
+    arm: f
+seed: 0
+out_dir: tasks/T33_distill_vit_tiny_cls/results
+tag: _T33-f-s0
+save_checkpoint: /storage/INSLAB/Data/nrs3qy/itertf-runs/checkpoints/T33-f_path_off_half_30ep.pt
+subset: 0
+num_workers: 4
+data_root: data
+== training
+[train_h] hydra run dir: /home/nrs3qy/itertf/runs/hydra/2026-12-04/train_h_19-28-39_2
+2026/12/04 19:28:41 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at /home/nrs3qy/itertf/.venv/lib/python3.12/site-packages/mlflow/assistant/skills/mlflow-trace-instrumentation/SKILL.md before writing any tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+2026/12/04 19:28:43 INFO mlflow.system_metrics.system_metrics_monitor: Started monitoring system metrics.
+[2026-12-04 19:28:44,352][timm.models._builder][INFO] - Loading pretrained weights from Hugging Face hub (timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k)
+[2026-12-04 19:28:44,520][httpx2][INFO] - HTTP Request: HEAD https://huggingface.co/timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k/resolve/main/model.safetensors "HTTP/1.1 302 Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[2026-12-04 19:28:44,522][huggingface_hub.utils._http][WARNING] - Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[2026-12-04 19:28:44,524][timm.models._hub][INFO] - [timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k] Safe alternative available for 'pytorch_model.bin' (as 'model.safetensors'). Loading weights using safetensors.
+[2026-12-04 19:28:44,550][timm.models._builder][INFO] - Missing keys (head.weight, head.bias) discovered while loading pretrained weights. This is expected if model is being adapted.
+[unroll_T33-f-s0] params=1,539,940 GFLOPs=2.51 throughput=5753 img/s
+[unroll_T33-f-s0] param groups: 1,539,940 @ lr 0.0005
+[distill] teacher /storage/INSLAB/Data/nrs3qy/checkpoints/itertf/T37-a_baseline_12blk_30ep.pt: test top-1 85.08
+[unroll_T33-f-s0] epoch 1/30 loss=6.0442 test_loss=3.0704 train_acc=11.65 acc=31.51 lr=5.00e-04 (67s)
+[unroll_T33-f-s0] epoch 2/30 loss=4.5497 test_loss=2.4651 train_acc=30.18 acc=47.11 lr=4.99e-04 (67s)
+[unroll_T33-f-s0] epoch 3/30 loss=4.0369 test_loss=2.3004 train_acc=39.28 acc=51.93 lr=4.94e-04 (70s)
+[unroll_T33-f-s0] epoch 4/30 loss=3.7375 test_loss=2.1369 train_acc=43.47 acc=56.65 lr=4.87e-04 (71s)
+[unroll_T33-f-s0] epoch 5/30 loss=3.5023 test_loss=2.0866 train_acc=46.83 acc=58.70 lr=4.77e-04 (70s)
+[unroll_T33-f-s0] epoch 6/30 loss=3.3162 test_loss=2.0131 train_acc=49.36 acc=60.92 lr=4.64e-04 (68s)
+[unroll_T33-f-s0] epoch 7/30 loss=3.1547 test_loss=1.9715 train_acc=51.00 acc=62.33 lr=4.49e-04 (68s)
+[unroll_T33-f-s0] epoch 8/30 loss=3.0018 test_loss=1.9407 train_acc=52.78 acc=63.61 lr=4.32e-04 (68s)
+[unroll_T33-f-s0] epoch 9/30 loss=2.8566 test_loss=1.8671 train_acc=54.34 acc=66.24 lr=4.12e-04 (65s)
+[unroll_T33-f-s0] epoch 10/30 loss=2.7282 test_loss=1.8440 train_acc=55.30 acc=66.04 lr=3.90e-04 (67s)
+[unroll_T33-f-s0] epoch 11/30 loss=2.5897 test_loss=1.8693 train_acc=57.08 acc=65.84 lr=3.67e-04 (67s)
+[unroll_T33-f-s0] epoch 12/30 loss=2.4551 test_loss=1.8231 train_acc=58.32 acc=67.18 lr=3.43e-04 (68s)
+[unroll_T33-f-s0] epoch 13/30 loss=2.3299 test_loss=1.7638 train_acc=59.26 acc=69.15 lr=3.17e-04 (68s)
+[unroll_T33-f-s0] epoch 14/30 loss=2.1940 test_loss=1.7465 train_acc=60.80 acc=69.34 lr=2.91e-04 (69s)
+[unroll_T33-f-s0] epoch 15/30 loss=2.0671 test_loss=1.7320 train_acc=61.81 acc=70.11 lr=2.64e-04 (72s)
+[unroll_T33-f-s0] epoch 16/30 loss=1.9832 test_loss=1.7212 train_acc=62.84 acc=71.01 lr=2.37e-04 (70s)
+[unroll_T33-f-s0] epoch 17/30 loss=1.9425 test_loss=1.6936 train_acc=64.16 acc=71.52 lr=2.10e-04 (70s)
+[unroll_T33-f-s0] epoch 18/30 loss=1.9073 test_loss=1.6693 train_acc=65.26 acc=72.37 lr=1.83e-04 (70s)
+[unroll_T33-f-s0] epoch 19/30 loss=1.8712 test_loss=1.6559 train_acc=66.60 acc=72.65 lr=1.58e-04 (68s)
+[unroll_T33-f-s0] epoch 20/30 loss=1.8322 test_loss=1.6489 train_acc=67.79 acc=73.01 lr=1.33e-04 (69s)
+[unroll_T33-f-s0] epoch 21/30 loss=1.8071 test_loss=1.6392 train_acc=68.83 acc=73.33 lr=1.10e-04 (60s)
+[unroll_T33-f-s0] epoch 22/30 loss=1.7665 test_loss=1.6124 train_acc=69.91 acc=74.12 lr=8.82e-05 (54s)
+[unroll_T33-f-s0] epoch 23/30 loss=1.7462 test_loss=1.6109 train_acc=70.89 acc=74.18 lr=6.85e-05 (51s)
+[unroll_T33-f-s0] epoch 24/30 loss=1.7089 test_loss=1.6074 train_acc=72.02 acc=74.49 lr=5.10e-05 (51s)
+[unroll_T33-f-s0] epoch 25/30 loss=1.6999 test_loss=1.5946 train_acc=72.42 acc=74.97 lr=3.58e-05 (52s)
+[unroll_T33-f-s0] epoch 26/30 loss=1.6781 test_loss=1.5922 train_acc=73.13 acc=75.02 lr=2.31e-05 (52s)
+[unroll_T33-f-s0] epoch 27/30 loss=1.6678 test_loss=1.5855 train_acc=73.63 acc=75.11 lr=1.31e-05 (51s)
+[unroll_T33-f-s0] epoch 28/30 loss=1.6528 test_loss=1.5861 train_acc=73.89 acc=75.38 lr=5.86e-06 (52s)
+[unroll_T33-f-s0] epoch 29/30 loss=1.6523 test_loss=1.5848 train_acc=74.09 acc=75.34 lr=1.47e-06 (51s)
+[unroll_T33-f-s0] epoch 30/30 loss=1.6518 test_loss=1.5847 train_acc=74.14 acc=75.30 lr=9.64e-12 (52s)
+2026/12/04 20:05:14 INFO mlflow.system_metrics.system_metrics_monitor: Stopping system metrics monitoring...
+2026/12/04 20:05:14 INFO mlflow.system_metrics.system_metrics_monitor: Successfully terminated system metrics monitoring!
+EXIT 0
