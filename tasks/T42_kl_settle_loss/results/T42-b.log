@@ -1,0 +1,85 @@
+== 2026-12-04T18:05:13-06:00 GPU=1 commit=c914743
+== --cfg job:
+model: unroll
+unique_blocks: 3
+epochs: 30
+lr: 0.0005
+weight_decay: 0.05
+warmup_epochs: 1.0
+batch_size: 128
+readout_loss: none
+cls_update_loss: none
+center_loss_weight: 0.0
+ema_decay: 0.999
+cls_gate: none
+cls_gate_bias: 3.0
+kl_settle_weight: 1.0
+distill: none
+teacher_checkpoint: null
+distill_weight: 1.0
+distill_tau: 4.0
+path_cls_weight: 2.0
+path_beta: 1.0
+loop_scales: false
+registers: 0
+mlflow:
+  enabled: true
+  experiment: itertf-tasks
+  run_name: T42-b-s0
+  tags:
+    task: T42
+    wave: 4
+    purpose: hypothesis
+    arm: b
+seed: 0
+out_dir: tasks/T42_kl_settle_loss/results
+tag: _T42-b-s0
+save_checkpoint: /storage/INSLAB/Data/nrs3qy/itertf-runs/checkpoints/T42-b_kl_settle_1.0_30ep.pt
+subset: 0
+num_workers: 4
+data_root: data
+== training
+[train_h] hydra run dir: /home/nrs3qy/itertf/runs/hydra/2026-12-04/train_h_18-05-22_1
+2026/12/04 18:05:23 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at /home/nrs3qy/itertf/.venv/lib/python3.12/site-packages/mlflow/assistant/skills/mlflow-trace-instrumentation/SKILL.md before writing any tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+2026/12/04 18:05:24 INFO mlflow.system_metrics.system_metrics_monitor: Started monitoring system metrics.
+[2026-12-04 18:05:25,253][timm.models._builder][INFO] - Loading pretrained weights from Hugging Face hub (timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k)
+[2026-12-04 18:05:25,385][httpx2][INFO] - HTTP Request: HEAD https://huggingface.co/timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k/resolve/main/model.safetensors "HTTP/1.1 302 Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[2026-12-04 18:05:25,386][huggingface_hub.utils._http][WARNING] - Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[2026-12-04 18:05:25,388][timm.models._hub][INFO] - [timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k] Safe alternative available for 'pytorch_model.bin' (as 'model.safetensors'). Loading weights using safetensors.
+[2026-12-04 18:05:25,411][timm.models._builder][INFO] - Missing keys (head.weight, head.bias) discovered while loading pretrained weights. This is expected if model is being adapted.
+[unroll_T42-b-s0] params=1,539,940 GFLOPs=2.51 throughput=5652 img/s
+[unroll_T42-b-s0] param groups: 1,539,940 @ lr 0.0005
+[unroll_T42-b-s0] epoch 1/30 loss=4.1882 test_loss=3.3056 train_acc=8.53 acc=23.98 lr=5.00e-04 (56s)
+[unroll_T42-b-s0] epoch 2/30 loss=3.4064 test_loss=2.8244 train_acc=23.57 acc=35.72 lr=4.99e-04 (61s)
+[unroll_T42-b-s0] epoch 3/30 loss=3.0794 test_loss=2.5463 train_acc=32.09 acc=45.05 lr=4.94e-04 (60s)
+[unroll_T42-b-s0] epoch 4/30 loss=2.8988 test_loss=2.3900 train_acc=37.29 acc=49.12 lr=4.87e-04 (57s)
+[unroll_T42-b-s0] epoch 5/30 loss=2.7658 test_loss=2.2760 train_acc=41.07 acc=51.90 lr=4.77e-04 (56s)
+[unroll_T42-b-s0] epoch 6/30 loss=2.6703 test_loss=2.1749 train_acc=44.01 acc=55.08 lr=4.64e-04 (57s)
+[unroll_T42-b-s0] epoch 7/30 loss=2.5914 test_loss=2.1366 train_acc=46.10 acc=57.21 lr=4.49e-04 (57s)
+[unroll_T42-b-s0] epoch 8/30 loss=2.5248 test_loss=2.1011 train_acc=48.26 acc=58.13 lr=4.32e-04 (56s)
+[unroll_T42-b-s0] epoch 9/30 loss=2.4676 test_loss=2.0496 train_acc=49.85 acc=59.72 lr=4.12e-04 (57s)
+[unroll_T42-b-s0] epoch 10/30 loss=2.4112 test_loss=1.9937 train_acc=51.44 acc=61.16 lr=3.90e-04 (57s)
+[unroll_T42-b-s0] epoch 11/30 loss=2.3601 test_loss=1.9400 train_acc=53.07 acc=63.29 lr=3.67e-04 (56s)
+[unroll_T42-b-s0] epoch 12/30 loss=2.3186 test_loss=1.9624 train_acc=54.61 acc=63.16 lr=3.43e-04 (57s)
+[unroll_T42-b-s0] epoch 13/30 loss=2.2761 test_loss=1.9142 train_acc=55.59 acc=64.20 lr=3.17e-04 (59s)
+[unroll_T42-b-s0] epoch 14/30 loss=2.2363 test_loss=1.8813 train_acc=57.13 acc=64.76 lr=2.91e-04 (59s)
+[unroll_T42-b-s0] epoch 15/30 loss=2.1835 test_loss=1.8488 train_acc=58.43 acc=65.92 lr=2.64e-04 (59s)
+[unroll_T42-b-s0] epoch 16/30 loss=2.1480 test_loss=1.8215 train_acc=59.96 acc=67.21 lr=2.37e-04 (58s)
+[unroll_T42-b-s0] epoch 17/30 loss=2.1102 test_loss=1.7928 train_acc=61.07 acc=67.86 lr=2.10e-04 (63s)
+[unroll_T42-b-s0] epoch 18/30 loss=2.0598 test_loss=1.7845 train_acc=62.74 acc=68.05 lr=1.83e-04 (66s)
+[unroll_T42-b-s0] epoch 19/30 loss=2.0291 test_loss=1.7562 train_acc=63.44 acc=68.85 lr=1.58e-04 (66s)
+[unroll_T42-b-s0] epoch 20/30 loss=1.9998 test_loss=1.7527 train_acc=64.51 acc=69.57 lr=1.33e-04 (63s)
+[unroll_T42-b-s0] epoch 21/30 loss=1.9616 test_loss=1.7313 train_acc=66.03 acc=69.53 lr=1.10e-04 (63s)
+[unroll_T42-b-s0] epoch 22/30 loss=1.9356 test_loss=1.7147 train_acc=66.82 acc=70.37 lr=8.82e-05 (67s)
+[unroll_T42-b-s0] epoch 23/30 loss=1.9078 test_loss=1.7165 train_acc=67.69 acc=70.66 lr=6.85e-05 (76s)
+[unroll_T42-b-s0] epoch 24/30 loss=1.8810 test_loss=1.7033 train_acc=68.77 acc=70.84 lr=5.10e-05 (82s)
+[unroll_T42-b-s0] epoch 25/30 loss=1.8567 test_loss=1.6990 train_acc=69.60 acc=71.18 lr=3.58e-05 (69s)
+[unroll_T42-b-s0] epoch 26/30 loss=1.8457 test_loss=1.6958 train_acc=69.92 acc=71.13 lr=2.31e-05 (63s)
+[unroll_T42-b-s0] epoch 27/30 loss=1.8302 test_loss=1.6894 train_acc=70.38 acc=71.54 lr=1.31e-05 (56s)
+[unroll_T42-b-s0] epoch 28/30 loss=1.8137 test_loss=1.6885 train_acc=71.13 acc=71.62 lr=5.86e-06 (55s)
+[unroll_T42-b-s0] epoch 29/30 loss=1.8050 test_loss=1.6871 train_acc=71.30 acc=71.50 lr=1.47e-06 (57s)
+[unroll_T42-b-s0] epoch 30/30 loss=1.8113 test_loss=1.6867 train_acc=71.11 acc=71.40 lr=9.64e-12 (59s)
+2026/12/04 18:40:04 INFO mlflow.system_metrics.system_metrics_monitor: Stopping system metrics monitoring...
+2026/12/04 18:40:04 INFO mlflow.system_metrics.system_metrics_monitor: Successfully terminated system metrics monitoring!
+EXIT 0

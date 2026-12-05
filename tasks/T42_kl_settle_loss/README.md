@@ -74,7 +74,49 @@ epsilon chosen on the T43 held-out train images) and the scoreboard plot as for 
 **Recipe check:** [ ] yes / [x] no (decided 2026-12-04: hypothesis tasks are logged, not tuned)
 
 ## Results
-Not run yet (code, cards and smoke tests: Session 3 build, 2026-12-04; real launches wait for Nithin's OK).
+Run 2026-12-04 (Session 3 queue, GPUs 0 and 1, both EXIT 0). CIFAR-100 test top-1, 10k images, seed 0, 30 epochs,
+T11-d recipe; one seed per arm. Analysis: `analyse_kl.py --arm a|b` on GPU 3; its own re-evaluation matches the logged
+final accuracy exactly (0.00 pt difference, both arms).
+
+| Run | lambda | Final top-1 raw | EMA | Change vs T11-d mean 73.79 | KL AUROC (pooled) | Max-confidence AUROC | KL exit: test top-1 at mean loops | Gain over best fixed-depth mix |
+|---|---|---|---|---|---|---|---|---|
+| T11-d (reference) | 0 | 73.79 (3 seeds; seed 0 = 74.11) | n/a | 0 | 0.64 (T35) | 0.85 | n/a | n/a |
+| T42-a | 0.1 | 72.79 | 72.94 | -1.00 | 0.68 | 0.85 | 72.48 at 6.85 loops | +0.11 |
+| T42-b | 1.0 | 71.40 | 71.56 | -2.39 | 0.67 | 0.85 | 71.78 at 4.48 loops | +0.65 |
+
+Top-1 at each loop t = 1..10 (test, raw weights):
+- T42-a: 15.97, 35.00, 52.80, 62.80, 67.94, 71.22, 72.58, 73.07, **73.15**, 72.79
+- T42-b: 49.86, 63.34, 68.61, 70.62, 71.68, 71.95, 72.07, **72.11**, 71.80, 71.40
+
+Mean KL between loop t and t-1 (t = 2..10): T42-a 0.40 falling to 0.008; T42-b 0.50 falling to 0.003. The bigger
+lambda makes the early loops much better (loop 1: 49.9 vs 16.0) and the loops settle sooner, but the last loop is worse.
+
+Terms used above:
+- **AUROC** (area under the ROC curve): how well a score ranks "this loop's answer is already right" above "already
+  wrong". 0.5 = coin flip, 1.0 = perfect. For KL the score is -KL (small change = probably right).
+- **KL exit**: stop each image at the first loop t >= 2 whose KL to the previous loop is below a cutoff epsilon.
+  Epsilon was chosen on 5k held-out TRAIN images (T43's set), never on test: 0.0199 (a), 0.0210 (b).
+- **Best fixed-depth mix**: the best accuracy you could get at the same average number of loops just by sending a
+  fixed share of images through k loops and the rest through k+1 (the upper envelope of the per-loop curve). A
+  stopping rule is only useful if it beats this line.
+
+Scoreboard plots: `results/scoreboard_T42-a.png`, `results/scoreboard_T42-b.png`.
+
+**How to read this.** *Axes:* x = average loops used per image (compute cost); y = CIFAR-100 test top-1 (%).
+*Marks:* the dots joined by a line are the fixed depths 1..10; the dashed line is the best fixed-depth mix; the curve
+of small dots is the KL exit as epsilon changes; the starred point is the epsilon chosen on held-out train images.
+*What to look for:* a stopping rule helps only where its curve sits clearly ABOVE the dashed line. *Takeaway:* the KL
+exit curve sits on or just above the dashed line, so stopping on KL buys almost nothing over simply running fewer
+loops for everyone.
+
+**Does training with a KL term make KL a useful stop signal? No.**
+- KL's AUROC rose only from 0.64 to 0.67-0.68: **no effect** worth using (confidence stays at 0.85, far ahead).
+- The exit gain over the best fixed-depth mix is +0.11 (a) and +0.65 (b), one seed each: **too early to tell / no
+  effect**; both are under the 0.8 pt seed spread.
+- The KL term costs accuracy at the final loop: -1.0 pt (a, **modest**, just past the 0.8 pt noise bar) and -2.4 pt
+  (b, **modest to big**). Prediction "top-1 within 0.8 pt of T11-d" was wrong for both; "AUROC above 0.64 but below
+  0.85" was right, but the rise is tiny.
+- Side note: both arms peak one or two loops before the end (a at loop 9, b at loop 8), then dip, as seen in T35.
 
 **Done when:** results table (2 rows + T11-d), the scoreboard plots, one line "Does training with a KL term make KL a
 useful stop signal?", both MLflow runs with the appended analysis, and a `task-done` entry.
