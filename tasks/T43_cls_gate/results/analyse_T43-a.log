@@ -1,0 +1,3 @@
+[T43-a] loop top-1 [0.89, 0.82, 1.67, 1.62, 0.33, 9.83, 0.03, 49.17, 0.0, 70.5]; alpha mean [0.88, 0.921, 0.977, 0.982, 0.974, 0.987, 0.967, 0.974, 0.964, 0.931]; AUROC alpha 0.5559931762306144 vs maxconf 0.9182695098237481; chosen tau 0.8862: test 15.84% at 2.93 loops (gain -0.01)
+2026/12/04 18:06:47 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at /home/nrs3qy/itertf/.venv/lib/python3.12/site-packages/mlflow/assistant/skills/mlflow-trace-instrumentation/SKILL.md before writing any tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+EXIT 0

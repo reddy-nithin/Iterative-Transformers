@@ -95,9 +95,76 @@ around it.
 
 **Recipe check:** [ ] yes / [x] no (decided 2026-12-04: hypothesis tasks are logged, not tuned)
 
-## Results
-Not run yet (code, cards and smoke tests: Session 3 build, 2026-12-04; real launches wait for Nithin's OK).
+## Results (trained 2026-12-04 17:23 to 18:05, GPUs 0/1/2, one seed each; analysis on GPU 3)
 
-**Done when:** results table (3 rows + T11-d, raw and EMA top-1), the alpha plots, the scoreboard plots, one line
-"Does a learned gate on the CLS update give a stop signal that beats fixed depth?", the three MLflow runs with the
-appended analysis, and a `task-done` entry.
+| Run | Gate | Raw top-1 | EMA top-1 | vs T11-d 73.79 (3-seed mean) |
+|---|---|---|---|---|
+| T43-a | literal: (1-α)·h + α·m | 70.50 | 70.47 | **-3.3** (loses) |
+| T43-b | whole: x + α·(a + m) | 73.76 | 73.69 | -0.0 (tie) |
+| T43-c | MLP only: x + a + α·m | 73.60 | 73.63 | -0.2 (tie) |
+| T11-d | none | 73.79 (seed 0: 74.11) | | |
+
+All numbers: CIFAR-100 test top-1 (%), 30 epochs, T11-d recipe, seed 0, final epoch. The analysis rebuilt each
+checkpoint and got exactly the logged loop-10 top-1 (difference 0.00), so the right models were scored.
+
+**Where the gate ends up (mean alpha over test images, loops 1 to 10):**
+- a: 0.88, 0.92, 0.98, 0.98, 0.97, 0.99, 0.97, 0.97, 0.96, 0.93
+- b: 0.60, 0.76, 0.91, 0.97, 0.98, 0.98, 0.97, 0.96, 0.96, 0.96
+- c: 0.45, 0.48, 0.57, 0.67, 0.74, 0.77, 0.80, 0.83, 0.86, 0.88
+
+None is flat (images differ by 0.05 to 0.16 between the 10th and 90th percentile at loop 10), so the gate did learn
+something. But in b and c alpha **rises** with depth: the gate opens up as the loops go on, the opposite of a
+"I'm done, stop updating" signal.
+
+![alpha T43-c](results/alpha_T43-c.png)
+
+**How to read this.** *Axes:* x = loop number; y = the gate value alpha (0 = the image takes no update this loop,
+1 = it takes the full update). *Marks:* the line is the mean over the 10,000 test images; the band holds the middle
+80 % of images. *What to look for:* a useful stop signal would push alpha toward 0 for images that are done, so the
+band would spread wide and drop late in the loops. *Takeaway:* alpha climbs from 0.45 to 0.88 for almost every image
+together, so it marks the loop number, not readiness. (a and b: `results/alpha_T43-a.png`, `alpha_T43-b.png`.)
+
+**Does low alpha mean "this image's answer is already right"?** AUROC (area under the ROC curve: 0.5 = no better than
+a coin flip, 1.0 = perfectly separates right from wrong answers) of "low alpha" for "the loop-t answer is right",
+within one loop at a time: about 0.4 to 0.6 at every loop in all three arms (a: 0.31 to 0.64; b: 0.48 to 0.54;
+c: 0.38 to 0.54). So within a loop alpha says next to nothing. Pooled over loops 2 to 10 it is 0.56 / 0.33 / 0.20:
+below 0.5 in b and c because alpha rises with depth while accuracy also rises with depth, so "low alpha" picks the
+early, wrong loops. The model's own max softmax confidence, for comparison: 0.92 / 0.89 / 0.89 (T35 on T31-a: 0.85).
+
+![scoreboard T43-b](results/scoreboard_T43-b.png)
+
+**How to read this.** *Axes:* x = mean loops each test image used (compute); y = test top-1. *Marks:* blue = stop each
+image at the first loop where alpha falls below a cutoff (one dot per cutoff); orange squares = stop every image at
+loop k; orange line = the best mix of fixed depths (stop a share of images at one loop and the rest at another): the
+bar a stop rule must beat; green = best case (T35 oracle: stop each image at the first loop whose answer is right);
+dashed grey = T35's oracle on the T31-a model; red star = the cutoff picked on 5,000 held-out train images.
+*What to look for:* a useful signal puts blue above the orange line. *Takeaway:* blue is below the orange line at every
+compute level, so the held-out pick falls back to the degenerate "stop everyone at loop 1" point (gain 0).
+(a and c: `results/scoreboard_T43-a.png`, `scoreboard_T43-c.png`.)
+
+Best test gain of **any** cutoff over the best mix of fixed depths (an optimistic number, since it looks at the test
+set): a +0.04, b 0.00, c 0.00 points. Picked on held-out train images: a -0.01, b 0.00, c 0.00.
+
+Note on T43-a: its readout is ~0 % at loops 1 to 7 and 9 and 49 % at loop 8 (final-only training never asked the
+middle loops to be readable; the literal gate makes that worse). A first version of the analysis drew straight lines
+between neighbouring loops for "fixed depth" and showed a fake +57-point win; the corrected bar is the best mix of
+fixed depths (inbox gotcha 2026-12-04).
+
+**Predictions vs result:**
+- T43-a loses 2+ points: **yes** (-3.3). Alpha drifts toward 0 everywhere: **no** (it stays 0.88 to 0.99).
+- T43-b within 0.8 pt of T11-d: **yes** (73.76). Alpha stays near 1, weak stop signal: **yes** after loop 3 (0.96 to
+  0.98); it starts lower (0.60) than predicted.
+- T43-c like b with an even weaker stop signal: **yes** on accuracy (73.60) and on the signal (pooled AUROC 0.20, the
+  most "backwards" of the three); but its alpha is far from 1 (0.45 to 0.88), unlike the prediction.
+
+**Size of the result:** accuracy: b and c are **no effect** (within 0.2 pt of T11-d, under the 0.8-pt seed spread);
+a is a **modest loss** (3.3 pt on one seed, well beyond the spread). Stop signal: **no effect** (gain 0.00 to 0.04
+points over the best fixed-depth mix in all three arms).
+
+**One line: Does a learned gate on the CLS update give a stop signal that beats fixed depth?** No. With no loss that
+rewards stopping, the gate learns to follow the loop number (alpha rises with depth), not readiness, and no cutoff
+beats the best mix of fixed depths. The model's own confidence (AUROC 0.89 to 0.92) is the better signal to try next.
+
+MLflow: runs `T43-a/b/c` (experiment `itertf-tasks`, tags task=T43, arm=a/b/c) with the analysis appended (per-loop
+alpha, AUROC and top-1 at step = loop; `exit_*` values; plots and JSON under artifacts `analysis/`). The first T43-a
+analysis appended the wrong `exit_gain_vs_fixed` (+57.08); the rerun's value (-0.01) is the latest one.
