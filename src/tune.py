@@ -584,7 +584,8 @@ def study_attrs(cfg: DictConfig, choices: dict, commit: str, cfg_hash: str, vers
     gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     return {"git_commit": commit, "versions": versions, "gpu_name": gpu, "host": socket.gethostname(),
             "split_file": cfg.tune.data.split_file, "split_sha256": split_sha, "config_hash": cfg_hash,
-            "model_card": choices["model"], "search_space": OmegaConf.to_container(cfg.tune.search),
+            "model_card": choices["model"], "epochs": int(cfg.epochs), "subset": int(cfg.subset),
+            "search_space": OmegaConf.to_container(cfg.tune.search),
             "tags": OmegaConf.to_container(cfg.tune.tags), "created_at": datetime.datetime.now().isoformat(),
             "val_only_note": VAL_ONLY_NOTE}
 

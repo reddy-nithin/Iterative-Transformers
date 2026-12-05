@@ -126,7 +126,8 @@ def results_markdown(cfg: DictConfig, study: optuna.Study, skipped: dict, zombie
              f"- Pruner: PatientPruner(MedianPruner(n_startup_trials={cfg.tune.study.pruner.n_startup_trials}, "
              f"n_warmup_steps={cfg.tune.study.pruner.n_warmup_steps}), patience={cfg.tune.study.pruner.patience}); "
              "sampler TPE (multivariate, 5 random starts)",
-             f"- Budget: {counts} ; epochs per trial: {cfg.epochs}",
+             f"- Budget: {counts} ; epochs per trial: {attrs.get('epochs', cfg.epochs)} ; "
+             f"subset: {attrs.get('subset', cfg.subset)} (0 = full 45k / 5k)",
              f"- Git commit: {attrs.get('git_commit')} ; versions: {attrs.get('versions')}",
              f"- Val split SHA-256: {attrs.get('split_sha256')}",
              "- Canary: [TODO Nithin: canary result for this study, if run]", "",
@@ -167,6 +168,7 @@ def write_report(cfg: DictConfig, storage, tracker) -> Path:
         print(f"[tune] trials still RUNNING (not changed): {zombies}", flush=True)
     best = best_complete(study)
     keep = best.user_attrs.get("checkpoint_path") if best else None
+    keep = str(Path(keep).resolve()) if keep else None
     deleted = clean_checkpoints(Path(cfg.tune.paths.checkpoint_dir) / study.study_name, keep)
     (out_dir / "RESULTS.md").write_text(results_markdown(cfg, study, skipped, zombies))
     print(f"[tune] report written to {out_dir}; deleted {len(deleted)} checkpoints, kept {keep}", flush=True)
