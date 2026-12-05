@@ -73,7 +73,54 @@ loop and the token-norm plot; values appended to the MLflow runs, plots with "Ho
 **Recipe check:** [ ] yes / [x] no (decided 2026-12-04: hypothesis tasks are logged, not tuned)
 
 ## Results
-Not run yet (code, cards and smoke tests: Session 3 build, 2026-12-04; real launches wait for Nithin's OK).
+Run 2026-12-04 (Session 3 queue, GPUs 2 and 0, both EXIT 0). CIFAR-100 test top-1, 10k images, seed 0, 30 epochs,
+T11-d recipe; one seed per arm. Analysis: `analyse_loop_room.py --arm a|b` on GPU 3.
+
+| Run | Change | Params | Final top-1 raw | EMA | Change vs T11-d mean 73.79 | Size |
+|---|---|---|---|---|---|---|
+| T11-d (reference) | none | 1,539,940 | 73.79 (3 seeds; seed 0 = 74.11) | n/a | 0 | n/a |
+| T45-a | per-loop scales | 1,549,764 (+9,824) | 73.38 | 73.36 | -0.41 | no effect |
+| T45-b | 4 register tokens | 1,540,708 (+768) | 73.36 | 73.39 | -0.43 | no effect |
+
+Top-1 at each loop t = 1..10 (test, raw weights):
+- T45-a: 1.92, 3.51, 7.33, 19.42, 37.38, 55.62, 67.01, 71.73, 73.29, **73.38**
+- T45-b: 2.17, 3.97, 8.39, 25.62, 47.18, 61.56, 69.27, 72.66, **73.62**, 73.36
+
+### T45-a: the learned per-loop scales
+![scales](results/scales_T45-a.png)
+
+**How to read this.** *Axes:* x = loop t (which application of the looped block); y = the learned scale, averaged
+over the 192 channels (1 = no change from plain T11-d). *Marks:* one line per scale: s_attn multiplies the attention
+output, s_mlp the MLP output, s_out the block's whole update. *What to look for:* scales that differ a lot between
+loops would mean the loops want to act differently. *Takeaway:* the scales stay within 0.94 to 1.11 and change slowly
+and smoothly with t (s_attn flat at 1.11, s_mlp 1.04 to 1.01, s_out 0.94 to 0.98): the loops barely use the freedom
+to behave differently, as predicted.
+
+### T45-b: does the CLS token use the registers?
+![register attention](results/register_attention_T45-b.png)
+
+**How to read this.** *Axes:* x = loop t; y = the share of the CLS token's attention (0 to 1) that goes to the 4
+register tokens, averaged over heads and test images. *Marks:* one dot per loop. *What to look for:* an equal share
+over the 201 tokens (1 CLS + 196 patches + 4 registers) would be 4/201 = 0.020. *Takeaway:* the CLS gives the
+registers 0.0015 to 0.004, about 5 to 13 times less than an equal share, rising slowly in later loops: it hardly
+reads them.
+
+![token norms](results/token_norms_T45-b.png)
+
+**How to read this.** *Axes:* x = loop t; y = mean length (L2 norm) of a token's vector after that loop. *Marks:*
+blue = the 4 registers, orange = the 196 patch tokens. *What to look for:* in large ViTs, registers soak up
+"high-norm" junk that would otherwise sit on patch tokens; that would show as registers much longer than patches.
+*Takeaway:* registers are longer (18 to 27 vs 12 to 21) but both grow at the same steady rate with each loop, so the
+registers look like ordinary tokens that grow with the stream, not a separate memory.
+
+**Does the loop gain more from knowing its loop number or from scratch memory? Neither.**
+- Both arms land 0.4 pt below T11-d's 3-seed mean, inside the 0.8 pt seed spread: **no effect** for both. Both
+  predictions ("within 0.8 pt of T11-d", "scales differ only mildly", "the CLS pays the registers little attention")
+  were right.
+- The "no space to change" argument (the loop fails because every loop must do the same thing with no room for its
+  own state) gets **no support** from these two cheap fixes.
+- Side note: with the extras, the early loops are a little more readable than in T42-a (loop 4: 19 to 26%), but the
+  model still only reads out a real answer in the last 3 loops.
 
 **Done when:** results table, one line "Does the loop gain more from knowing its loop number or from scratch memory?",
 both MLflow runs, and a `task-done` entry.
