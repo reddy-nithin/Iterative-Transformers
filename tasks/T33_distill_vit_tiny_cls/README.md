@@ -185,7 +185,7 @@ the end.
 **Which way of copying the full ViT helps most, and does it close part of the 73.79 vs 85.08 gap?** Copying the
 teacher's **path** (every loop vs the matching teacher layer) helps; copying only the end does not.
 - Path arms c, d, e, f: +1.4 to +1.9 pt over T11-d, one seed each. Each is above the 0.8 pt seed-spread bar, and all
-  four agree, so this is **modest** and the first consistent gain in a while. It closes about 15% of the 11.3 pt gap
+  four agree, so this is **modest** and the first consistent gain in a while. It closes about 17% of the 11.3 pt gap
   to the 12-block model (best: d, 1.9 of 11.3), so most of the gap remains.
 - Final-only arms a (final CLS) and b (final answers): **no effect** (-0.2 and +0.2).
 - Fade length: c vs d (25% vs 50% teacher forcing) differ by 0.17 pt and e vs f by 0.13 pt: **no effect**, so the
