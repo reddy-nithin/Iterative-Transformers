@@ -4,8 +4,11 @@ drops below a cutoff" exit rule, AUROC, fixed-depth and oracle curves, and the s
 A readiness signal s (L, N) is LOW when an image is ready to stop (alpha near 0; KL between loops near 0). The exit
 rule with cutoff tau stops each image at the first loop t >= first_loop with s_t < tau (loop L if never) and answers
 with the loop-t readout. The cutoff is picked on held-out TRAIN images (seen in training, so "optimistic"): the tau
-whose held-out point beats fixed depth at the same mean loops by the most, fixed depth linearly interpolated between
-whole loop counts. The test set is only scored, never used to pick anything.
+whose held-out point beats fixed depth at the same mean loops by the most. "Fixed depth at m mean loops" is the best
+mix of fixed depths (stop a share of images at loop j and the rest at loop k): the upper concave envelope of the
+points (k, top-1 at loop k). Plain interpolation between neighbouring loops would be wrong when per-loop top-1 is not
+monotone (final-only training: loop 9 can be ~0 % while loops 8 and 10 are not), and would hand any rule a fake win.
+The test set is only scored, never used to pick anything.
 """
 import json
 import sys
@@ -117,9 +120,25 @@ def fixed_depth(correct: torch.Tensor) -> list[float]:
     return [100.0 * float(c.float().mean()) for c in correct]
 
 
+def best_mix_envelope(curve: list[float]) -> tuple[list[float], list[float]]:
+    """Upper concave envelope of the points (k, curve[k-1]), k = 1..L: the best top-1 any mix of fixed depths reaches
+    at each mean loop count. Returns the envelope's corner points (x, y)."""
+    hull: list[tuple[float, float]] = []
+    for point in ((float(k), float(v)) for k, v in enumerate(curve, start=1)):
+        while len(hull) >= 2:
+            (x1, y1), (x2, y2) = hull[-2], hull[-1]
+            if (x2 - x1) * (point[1] - y1) - (y2 - y1) * (point[0] - x1) >= 0:  # middle point is not above the chord
+                hull.pop()
+            else:
+                break
+        hull.append(point)
+    return [x for x, _ in hull], [y for _, y in hull]
+
+
 def fixed_at(curve: list[float], mean_loops: float) -> float:
-    """Fixed-depth top-1 at a fractional mean loop count (linear between whole loop counts)."""
-    return float(np.interp(mean_loops, np.arange(1, len(curve) + 1), curve))
+    """Best fixed-depth mix top-1 at a fractional mean loop count (on the upper concave envelope)."""
+    xs, ys = best_mix_envelope(curve)
+    return float(np.interp(mean_loops, xs, ys))
 
 
 def sweep(heldout_signal: torch.Tensor, heldout_correct: torch.Tensor, test_signal: torch.Tensor,
@@ -161,7 +180,9 @@ def scoreboard_plot(path: Path, title: str, signal_name: str, result: dict, orac
     pts = sorted(result["points"], key=lambda p: p["test_mean_loops"])
     ax.plot([p["test_mean_loops"] for p in pts], [p["test_top1"] for p in pts], ".-", label=f"exit on {signal_name}")
     fixed = result["fixed_test"]
-    ax.plot(range(1, len(fixed) + 1), fixed, "s-", label="fixed depth (stop every image at loop k)")
+    ax.plot(range(1, len(fixed) + 1), fixed, "s", label="fixed depth (stop every image at loop k)")
+    env_x, env_y = best_mix_envelope(fixed)
+    ax.plot(env_x, env_y, "-", color="C1", label="best mix of fixed depths (the bar to beat)")
     ax.plot([p[0] for p in oracle], [p[1] for p in oracle], "-", label="best case (T35 oracle, this model)")
     ax.plot([p[0] for p in t35], [p[1] for p in t35], "--", color="grey", label="T35 (T31-a model)")
     chosen = result["chosen"]

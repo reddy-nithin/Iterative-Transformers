@@ -124,3 +124,17 @@ def test_gate_with_other_extras_is_refused(source):
         layout(source, cls_gate="whole", loop_scales=True)
     with pytest.raises(ValueError):
         layout(source, cls_gate="whole", cls_only_loop=True)
+
+
+def test_fixed_depth_reference_is_best_mix_not_neighbour_line():
+    """Non-monotone per-loop top-1 (final-only training) must not hand an exit rule a fake win."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import exit_rule as er
+    curve = [0.89, 0.82, 1.67, 1.62, 0.33, 9.83, 0.03, 49.17, 0.0, 70.5]
+    assert er.best_mix_envelope(curve) == ([1.0, 10.0], [0.89, 70.5])
+    assert abs(er.fixed_at(curve, 8.91) - 62.07) < 0.01  # neighbour line would give ~4.6
+    concave = [10.0, 50.0, 60.0, 62.0]
+    assert er.best_mix_envelope(concave) == ([1.0, 2.0, 3.0, 4.0], concave)
+    assert er.fixed_at(concave, 4.0) == 62.0
