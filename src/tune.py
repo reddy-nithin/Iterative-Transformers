@@ -510,7 +510,7 @@ def make_objective(cfg: DictConfig, choices: dict, tracker: TuneTracker, parent_
         Path(out_dir).mkdir(parents=True, exist_ok=True)
         if checkpoint:
             Path(checkpoint).parent.mkdir(parents=True, exist_ok=True)
-        trial_json = str(Path(out_dir) / f"{args.model}{args.tag}.json")
+        trial_json = str((Path(out_dir) / f"{args.model}{args.tag}.json").resolve())
         print(f"[tune] trial {trial.number} started: {knobs}", flush=True)
         name = f"{cfg.tune.study.name}-t{trial.number:03d}" if mode == "study" else f"{cfg.tune.study.name}-{mode}"
         tags = {**run_tags(cfg, choices), "trial": str(trial.number), "trial_json": trial_json,
