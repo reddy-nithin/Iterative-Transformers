@@ -103,11 +103,14 @@ Terms used above:
 Scoreboard plots: `results/scoreboard_T42-a.png`, `results/scoreboard_T42-b.png`.
 
 **How to read this.** *Axes:* x = average loops used per image (compute cost); y = CIFAR-100 test top-1 (%).
-*Marks:* the dots joined by a line are the fixed depths 1..10; the dashed line is the best fixed-depth mix; the curve
-of small dots is the KL exit as epsilon changes; the starred point is the epsilon chosen on held-out train images.
-*What to look for:* a stopping rule helps only where its curve sits clearly ABOVE the dashed line. *Takeaway:* the KL
-exit curve sits on or just above the dashed line, so stopping on KL buys almost nothing over simply running fewer
-loops for everyone.
+*Marks:* orange squares = fixed depth (every image stops at loop k); solid orange line = best mix of fixed depths
+(the bar to beat); blue dotted line = the KL exit as the cutoff changes; red star = the cutoff chosen on held-out
+train images; green line = the best case possible for this model (oracle: each image stops at the first loop that
+is already right, T35's method); grey dashed line = the same oracle for the earlier T31-a model, for comparison.
+*What to look for:* a stopping rule helps only where the blue line sits clearly ABOVE the orange line; the gap up to
+the green line is what a perfect stop signal would add. *Takeaway:* the blue line sits on or just above the orange
+line (largest gap about 1 pt, around 3-4 loops in T42-b), far below the green line, so stopping on KL buys almost
+nothing over simply running fewer loops for everyone.
 
 **Does training with a KL term make KL a useful stop signal? No.**
 - KL's AUROC rose only from 0.64 to 0.67-0.68: **no effect** worth using (confidence stays at 0.85, far ahead).
