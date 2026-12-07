@@ -1,0 +1,36 @@
+[run] T31-a: 2+1* (random), 20 loops
+[T31-a] top-1 per loop: [23.38, 57.96, 68.29, 70.91, 71.54, 71.78, 72.1, 72.08, 71.82, 71.77, 71.48, 71.33, 71.3, 71.05, 70.94, 70.91, 70.71, 70.69, 70.54, 70.45]
+[T31-a] rel CLS change per loop: [0.589314, 0.739185, 0.697261, 0.426066, 0.274842, 0.193508, 0.14637, 0.116817, 0.097027, 0.083059, 0.072775, 0.064939, 0.058799, 0.053872, 0.049839, 0.046479, 0.043638, 0.041203, 0.039092, 0.037243]
+[T31-a] sanity: passed (max diff 0.0)
+[T31-a] split check max |a+m-d| = 6.68e-06
+[T31-a] Q1: After loop 4, z_step, flip_share, kl stop changing (under 10% of their loop-2 size); rel_cls, d_norm, a_norm, m_norm, patch_rel keep changing.
+[T31-a] Q2: mixed {'n_hard': 2909, 'n_easy': 7091, 'rel_cls_loops_6_10_hard': 0.126868, 'rel_cls_loops_6_10_easy': 0.127556, 'ratio_hard_over_easy': 0.995, 'hard_right_at_loop10': 428, 'easy_wrong_at_loop10': 342, 'net_gain_points': 0.86, 'verdict': 'mixed'}
+[T31-a] Q3 rel_cls: 71.73% at 5.80 loops, gain -0.03 -> no effect
+[T31-a] Q3 rel_cls_ema: 72.08% at 7.31 loops, gain -0.01 -> no effect
+[run] T11-d: 2+10, 20 loops
+[T11-d] top-1 per loop: [1.22, 3.79, 11.3, 29.61, 49.67, 62.56, 69.6, 73.12, 74.25, 74.12, 73.21, 71.96, 70.2, 67.92, 65.64, 63.16, 60.28, 56.48, 52.55, 48.69]
+[T11-d] rel CLS change per loop: [0.278616, 0.269942, 0.272151, 0.32228, 0.348087, 0.306321, 0.278654, 0.243866, 0.207363, 0.178105, 0.156544, 0.140469, 0.128004, 0.118061, 0.109959, 0.103209, 0.097465, 0.092465, 0.088017, 0.083998]
+[T11-d] sanity: passed (max diff 0.0)
+[T11-d] split check max |a+m-d| = 4.29e-06
+[T11-d] Q1: After loop 4, nothing stop changing (under 10% of their loop-2 size); rel_cls, d_norm, a_norm, m_norm, patch_rel, z_step, flip_share, kl keep changing.
+[T11-d] Q2: mixed {'n_hard': 7039, 'n_easy': 2961, 'rel_cls_loops_6_10_hard': 0.246775, 'rel_cls_loops_6_10_easy': 0.23356, 'ratio_hard_over_easy': 1.057, 'hard_right_at_loop10': 4702, 'easy_wrong_at_loop10': 251, 'net_gain_points': 44.51, 'verdict': 'mixed'}
+[T11-d] Q3 rel_cls: 48.77% at 19.91 loops, gain -0.28 -> no effect
+[T11-d] Q3 rel_cls_ema: 48.79% at 19.91 loops, gain -0.23 -> no effect
+[run] T36-b: 2+4, 12 loops
+[T36-b] top-1 per loop: [2.39, 10.92, 49.38, 73.78, 59.31, 45.81, 29.43, 18.67, 12.6, 8.6, 6.12, 4.65]
+[T36-b] rel CLS change per loop: [0.353496, 0.422931, 0.669121, 1.041622, 0.734934, 0.65376, 0.557053, 0.483878, 0.401518, 0.339289, 0.28356, 0.242558]
+[T36-b] sanity: passed (max diff 0.01)
+[T36-b] split check max |a+m-d| = 6.20e-06
+[T36-b] Q1: After loop 4, nothing stop changing (under 10% of their loop-2 size); rel_cls, d_norm, a_norm, m_norm, patch_rel, z_step, flip_share, kl keep changing.
+[T36-b] Q2: no {'n_hard': 2622, 'n_easy': 7378, 'rel_cls_loops_6_10_hard': 0.555879, 'rel_cls_loops_6_10_easy': 0.462657, 'ratio_hard_over_easy': 1.201, 'hard_right_at_loop10': 74, 'easy_wrong_at_loop10': 6592, 'net_gain_points': -65.18, 'verdict': 'no'}
+[T36-b] Q3 rel_cls: 4.98% at 11.95 loops, gain -0.10 -> no effect
+[T36-b] Q3 rel_cls_ema: 4.97% at 11.96 loops, gain -0.04 -> no effect
+[run] T39-f: 3+4, 12 loops
+[T39-f] top-1 per loop: [3.82, 42.3, 75.15, 77.99, 75.66, 71.93, 66.42, 60.29, 53.73, 46.81, 41.17, 36.02]
+[T39-f] rel CLS change per loop: [0.368646, 0.553243, 0.878628, 0.712678, 0.43856, 0.32246, 0.261924, 0.223271, 0.195565, 0.174211, 0.156961, 0.142614]
+[T39-f] sanity: passed (max diff 0.0)
+[T39-f] split check max |a+m-d| = 7.15e-06
+[T39-f] Q1: After loop 4, nothing stop changing (under 10% of their loop-2 size); rel_cls, d_norm, a_norm, m_norm, patch_rel, z_step, flip_share, kl keep changing.
+[T39-f] Q2: no {'n_hard': 2201, 'n_easy': 7799, 'rel_cls_loops_6_10_hard': 0.263791, 'rel_cls_loops_6_10_easy': 0.227498, 'ratio_hard_over_easy': 1.16, 'hard_right_at_loop10': 207, 'easy_wrong_at_loop10': 3325, 'net_gain_points': -31.18, 'verdict': 'no'}
+[T39-f] Q3 rel_cls: 42.30% at 2.00 loops, gain +0.00 -> no effect
+[T39-f] Q3 rel_cls_ema: 42.30% at 2.00 loops, gain +0.00 -> no effect

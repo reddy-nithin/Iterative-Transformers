@@ -1,0 +1,14 @@
+wrote tasks/T46_what_stops_after_loop4/results/rel_cls_by_model.png
+wrote tasks/T46_what_stops_after_loop4/results/T31-a_attn_mlp.png
+wrote tasks/T46_what_stops_after_loop4/results/T31-a_cls_vs_patch.png
+wrote tasks/T46_what_stops_after_loop4/results/T31-a_groups.png
+wrote tasks/T46_what_stops_after_loop4/results/T31-a_flips.png
+wrote tasks/T46_what_stops_after_loop4/results/T31-a_heatmap.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T11-d_rel_cls.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T11-d_rel_cls_ema.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T31-a_rel_cls.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T31-a_rel_cls_ema.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T36-b_rel_cls.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T36-b_rel_cls_ema.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T39-f_rel_cls.png
+wrote tasks/T46_what_stops_after_loop4/results/scoreboard_T39-f_rel_cls_ema.png
