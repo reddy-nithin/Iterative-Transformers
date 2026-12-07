@@ -39,7 +39,7 @@ tune:
     system_metrics_interval_s: 30
   canary:
     epochs: 3
-    reference: null    # [e1, e2, e3] val acc, filled in after step S8
+    reference: [21.94, 40.64, 49.06]  # val acc, epochs 1-3, 2+10, val_seed0, GPU 3, 2026-12-04 (S8, MLflow 9b33263465e54dedb74b2441736768f3)
     tolerance_pt: 1.0
   report:
     out_dir: ${tune.paths.runs_root}/optuna/reports/${tune.study.name}
