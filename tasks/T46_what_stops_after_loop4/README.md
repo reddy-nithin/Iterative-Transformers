@@ -168,9 +168,20 @@ produces a model whose readout comes to rest.
   mix of fixed depths (the bar), blue = the epsilon rule at each cutoff, red star = the held-out pick. Takeaway: the
   rule sits on the bar, never above it.
 
+- `T31-a_cls_arrows.png` (added 2026-12-08, `cls_arrows.py`). **How to read this:** each arrow is CLS after one
+  loop, median over the 10,000 test images; the dashed line is the loop-20 direction and each angle to it is the real
+  median angle (192-d vectors drawn flat on one plane). Left: arrow length = raw CLS length; right: length removed
+  (what the classifier reads after the final LayerNorm). Red = loops 1 to 4. Takeaway: loops 1 to 4 turn CLS 30 to
+  45 degrees each; from loop 5 it turns 8, then about 2 degrees per loop, always the same way (about 31 degrees in
+  total from loop 5 to 20), while its length grows from 16 at loop 4 to 51 at loop 20. So "freezes" overstates it:
+  the direction slows to a crawl. Numbers: `results/cls_arrows_T31-a.json`.
+- `T31-a_cls_angle_length.png`. **How to read this:** left, degrees the classifier view turns per loop; right, raw CLS
+  length per loop; line = median image, band = middle 80%. Takeaway: turning collapses after loop 4, length keeps
+  climbing.
+
 ### Answer
 **After loop 4 the CLS vector keeps moving, but along one fixed line and with attention and MLP increasingly
-cancelling, so the direction the classifier reads freezes and answers stop changing. Hard images stall at the same
+cancelling, so the direction the classifier reads slows to a crawl (about 8 degrees at loop 5, 2 by loop 10) and answers almost stop changing. Hard images stall at the same
 time as easy ones, which is why "stop when CLS stops changing" (and every other per-image rule so far) ties fixed
 depth.** For Dr. Uddin's question "what would need to move": the late loops need to turn the normed CLS direction,
 not lengthen it; right now they only lengthen it.
