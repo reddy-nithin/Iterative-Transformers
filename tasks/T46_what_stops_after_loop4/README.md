@@ -179,6 +179,14 @@ produces a model whose readout comes to rest.
   length per loop; line = median image, band = middle 80%. Takeaway: turning collapses after loop 4, length keeps
   climbing.
 
+- `T31-a_cls_video.mp4` / `.gif` (added 2026-12-08; `cls_video_data.py` on GPU, then `cls_video.py`). 16 s, loops 0
+  to 10, one typical test image (index 8339, a lamp; its per-loop turns match the median image). **How to read this:**
+  panel 1 = raw CLS arrow on the plane that keeps 98% of its path; panel 2 = classifier view (length removed), angle
+  = real angle to the loop-10 direction; panel 3 = the attention part, MLP part and their sum for that loop, exact in
+  their own plane, dashed = CLS direction; panel 4 = degrees turned per loop vs the median image. Takeaway: in loops 1
+  to 4 the update points 136 to 45 degrees away from CLS and turns it; from loop 5 it points 28 to 34 degrees from CLS
+  and mostly lengthens it (15.6 at loop 4 to 33.1 at loop 10), while cos(attention, MLP) goes -0.34 to -0.64.
+
 ### Answer
 **After loop 4 the CLS vector keeps moving, but along one fixed line and with attention and MLP increasingly
 cancelling, so the direction the classifier reads slows to a crawl (about 8 degrees at loop 5, 2 by loop 10) and answers almost stop changing. Hard images stall at the same
